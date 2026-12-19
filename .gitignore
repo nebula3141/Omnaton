@@ -14,3 +14,6 @@ vault*/
 .omnaton/
 logs/
 *.log
+
+# local tool settings
+.impeccable/
