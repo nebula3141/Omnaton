@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omnaton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #e6e7ea;
+  --surface: #f4f5f7;
+  --raise: #ffffff;
+  --ink: #1b1d21;
+  --ink-2: #4b5059;
+  --ink-3: #6f7580;
+  --rule: #cdd0d6;
+  --scrim: rgba(27, 29, 33, .38);
+  --chip: rgba(27, 29, 33, .07);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1f23;
+    --surface: #25282d;
+    --raise: #2c2f35;
+    --ink: #e8e9eb;
+    --ink-2: #b2b6bd;
+    --ink-3: #8c929b;
+    --rule: #393d44;
+    --scrim: rgba(0, 0, 0, .55);
+    --chip: rgba(232, 233, 235, .08);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.45 "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+body.locked { overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+img { display: block; }
+[hidden] { display: none !important; }
+
+/* ---- top ---- */
+.top { padding: 22px clamp(16px, 3vw, 40px) 8px; }
+.bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.mark { margin: 0; font-size: 30px; line-height: 1; font-weight: 700; font-stretch: 75%; letter-spacing: -.01em; }
+.made { margin: 0; color: var(--ink-3); font-size: 13px; }
+.tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.search { display: flex; align-items: center; gap: 6px; background: var(--raise); border: 1px solid var(--rule); border-radius: 8px; padding: 0 10px; height: 36px; width: 280px; }
+.search svg { flex: none; color: var(--ink-3); }
+.search input { border: 0; background: none; outline: 0; width: 100%; height: 100%; }
+.search:focus-within { border-color: var(--ink); }
+select { height: 36px; border-radius: 8px; border: 1px solid var(--rule); background: var(--raise); padding: 0 8px; }
+.switch { display: inline-flex; background: var(--chip); border-radius: 8px; padding: 3px; }
+.switch button { border: 0; background: none; border-radius: 6px; height: 30px; padding: 0 12px; color: var(--ink-2); }
+.switch button[aria-pressed="true"] { background: var(--raise); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+/* the spectrum: how your saves split across areas; click to narrow down */
+.spectrum { margin-top: 20px; }
+.strip { display: flex; gap: 3px; height: 14px; }
+.strip.sub { height: 8px; margin-top: 4px; }
+.strip button { flex: var(--n) 1 0; min-width: 6px; border: 0; padding: 0; border-radius: 3px; background: var(--c); transition: opacity .15s; }
+.strip button.dim { opacity: .22; }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-top: 8px; }
+.key { display: inline-flex; align-items: baseline; gap: 6px; border: 0; background: none; padding: 4px 8px 4px 6px; border-radius: 6px; font-weight: 600; font-size: 15px; }
+.key i { width: 9px; height: 9px; border-radius: 2px; background: var(--c); align-self: center; }
+.key span { color: var(--ink-3); font-weight: 400; }
+.key:hover { background: var(--chip); }
+.key[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.key[aria-pressed="true"] span { color: inherit; opacity: .7; }
+.key.zero { opacity: .45; }
+.key.back { font-weight: 400; color: var(--ink-2); }
+
+.ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.ideas > span { color: var(--ink-3); font-size: 13px; margin-right: 2px; }
+.chip { border: 1px solid var(--rule); background: none; border-radius: 999px; padding: 2px 10px; font-size: 13px; line-height: 20px; }
+.chip b { font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+.chip:hover { border-color: var(--ink-3); }
+.chip[aria-pressed="true"], .chip.shared { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.chip[aria-pressed="true"] b, .chip.shared b { color: inherit; opacity: .7; }
+.status { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; min-height: 1px; }
+.linkish { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+
+/* ---- wall ---- */
+main { padding: 18px clamp(16px, 3vw, 40px) 120px; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 34px 20px; }
+.tile { position: relative; min-width: 0; }
+.media { position: relative; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; background: color-mix(in oklab, var(--c) 20%, var(--raise)); cursor: pointer; }
+.media img { width: 100%; height: 100%; object-fit: cover; }
+.media.is-text { display: flex; align-items: flex-end; padding: 16px 16px 18px; border-top: 4px solid var(--c); }
+.face { margin: 0; font-size: 17px; line-height: 1.32; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.kind { position: absolute; top: 8px; left: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; color: #fff; background: rgba(20, 22, 26, .62); backdrop-filter: blur(6px); }
+.is-text .kind { color: var(--ink); background: color-mix(in oklab, var(--c) 30%, var(--raise)); backdrop-filter: none; }
+.swatches { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; }
+.swatches i { flex: 1; }
+.ticks { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+.swatches ~ .ticks { bottom: 34px; }
+.ticks i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.45); }
+.ticks i.on { background: #fff; }
+.media:hover .ticks { opacity: 1; }
+.pick { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 18px; line-height: 1; font-weight: 600; color: #fff; background: rgba(20, 22, 26, .62); backdrop-filter: blur(6px); opacity: 0; transition: opacity .12s; }
+.tile:hover .pick, .pick:focus-visible, .pick[aria-pressed="true"] { opacity: 1; }
+.pick[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-size: 14px; }
+.pick:disabled { cursor: not-allowed; }
+@media (hover: none) { .pick { opacity: 1; } .ticks { opacity: 1; } }
+.where { display: flex; align-items: center; gap: 6px; margin: 10px 0 2px; font-size: 12.5px; color: var(--ink-3); }
+.where i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); flex: none; }
+.tile h3 { margin: 0; font-size: 15.5px; line-height: 1.28; font-weight: 600; }
+.title { border: 0; background: none; padding: 0; text-align: left; font-weight: inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mine { margin: 6px 0 0; padding-left: 9px; border-left: 2px solid var(--c); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gist { margin: 6px 0 0; color: var(--ink-2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- topics ---- */
+.area + .area { margin-top: 44px; }
+.area-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
+.area-head h2 { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 700; font-stretch: 80%; display: flex; align-items: center; gap: 10px; }
+.area-head h2 i { width: 14px; height: 14px; border-radius: 3px; background: var(--c); }
+.area-head .count { color: var(--ink-3); }
+.area-head a { margin-left: auto; font-size: 14px; color: var(--ink-2); text-underline-offset: 3px; }
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 28px 24px; align-items: start; }
+.topic { border-top: 3px solid var(--c); padding-top: 10px; }
+.topic h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.topic h3 span { color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.row { position: relative; display: grid; grid-template-columns: 52px 1fr 30px; gap: 12px; align-items: start; }
+.row > div { min-width: 0; }
+.row .media { aspect-ratio: 4 / 5; border-radius: 4px; }
+.row .media.is-text { padding: 0; border-top-width: 3px; }
+.row .title { -webkit-line-clamp: 2; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.row .gist { margin-top: 2px; -webkit-line-clamp: 2; font-size: 13px; }
+.row .pick { position: static; opacity: 1; width: 28px; height: 28px; font-size: 16px; color: var(--ink-2); background: var(--chip); backdrop-filter: none; }
+.row .pick[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
+.empty-subs { margin: 16px 0 0; color: var(--ink-3); font-size: 13.5px; }
+
+.empty { padding: 60px 0; text-align: center; color: var(--ink-2); }
+.empty p { margin: 0 0 14px; font-size: 17px; }
+
+/* ---- buttons ---- */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 600; font-size: 14px; text-decoration: none; }
+.btn.ghost { background: none; color: var(--ink); border-color: var(--rule); }
+.btn.ghost:hover { border-color: var(--ink-3); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- compare tray ---- */
+.tray { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px; border-radius: 12px; background: var(--raise); box-shadow: 0 10px 30px rgba(0,0,0,.22), 0 0 0 1px var(--rule); max-width: calc(100vw - 32px); }
+.tray-thumbs { display: flex; gap: 6px; }
+.tray-thumbs button { width: 38px; height: 46px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: color-mix(in oklab, var(--c) 30%, var(--raise)); }
+.tray-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.tray p { margin: 0; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+
+/* ---- drawer ---- */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 44; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(660px, 100vw); z-index: 45; background: var(--surface); overflow-y: auto; box-shadow: -12px 0 40px rgba(0,0,0,.2); padding: 22px clamp(16px, 4vw, 34px) 60px; animation: slide .2s ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+.d-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.d-top .where { margin: 0; font-size: 13.5px; }
+.close { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--rule); background: none; font-size: 20px; line-height: 1; flex: none; }
+.drawer h2 { margin: 10px 0 4px; font-size: 27px; line-height: 1.15; font-weight: 700; font-stretch: 85%; }
+.meta { margin: 0; color: var(--ink-3); font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 20px; }
+.stage { border-radius: 8px; overflow: hidden; background: #000; }
+.stage video, .stage > img { width: 100%; max-height: 72vh; object-fit: contain; background: #000; }
+.stage.light { background: var(--raise); }
+.gallery { display: grid; gap: 8px; }
+.gallery img { width: 100%; border-radius: 8px; }
+.frames { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; }
+.frames button { flex: none; width: 64px; padding: 0; border: 2px solid transparent; border-radius: 5px; overflow: hidden; background: none; position: relative; }
+.frames button:hover { border-color: var(--ink-3); }
+.frames img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.frames span { position: absolute; bottom: 2px; left: 3px; font-size: 10.5px; color: #fff; text-shadow: 0 1px 2px #000; }
+.big-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 16px; }
+.big-swatches button { border: 0; padding: 0; background: none; text-align: left; font-size: 13px; color: var(--ink-2); }
+.big-swatches i { display: block; height: 64px; border-radius: 6px; margin-bottom: 4px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.drawer section { margin-top: 26px; }
+.drawer h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-3); }
+.quote { margin: 0 0 10px; padding: 2px 0 2px 14px; border-left: 3px solid var(--c); font-size: 17px; line-height: 1.45; white-space: pre-line; }
+.quote small { display: block; margin-top: 4px; color: var(--ink-3); font-size: 13px; }
+.gist-lg { margin: 0; font-size: 17px; line-height: 1.5; }
+.list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.todo { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.todo li { display: flex; gap: 10px; }
+.todo li::before { content: ""; flex: none; width: 15px; height: 15px; margin-top: 3px; border: 1.5px solid var(--ink-3); border-radius: 4px; }
+.todo li.done { color: var(--ink-3); text-decoration: line-through; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.prose p { margin: 0 0 8px; }
+.prose code, .list code { font-size: .92em; background: var(--chip); padding: 1px 4px; border-radius: 4px; }
+.related { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.related li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; cursor: pointer; }
+.related .media { aspect-ratio: 4 / 5; border-radius: 4px; }
+.related .media.is-text { padding: 0; border-top-width: 3px; }
+.related b { display: block; font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.related span { font-size: 13px; color: var(--ink-3); }
+.related li:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.links { margin: 0; padding-left: 20px; display: grid; gap: 4px; word-break: break-all; font-size: 14px; }
+.drawer audio { width: 100%; margin-top: 8px; }
+
+/* ---- compare ---- */
+.compare { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow: auto; padding: 22px clamp(16px, 3vw, 40px) 60px; animation: fade .15s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+.c-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 20px; }
+.c-head h2 { margin: 0; font-size: 28px; font-weight: 700; font-stretch: 80%; }
+.c-head .close { margin-left: auto; }
+.common { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; font-size: 14px; color: var(--ink-2); }
+.cmp { display: grid; grid-template-columns: 120px repeat(var(--n), minmax(230px, 1fr)); min-width: calc(120px + var(--n) * 230px); }
+.cmp > div { padding: 14px 16px 14px 0; border-top: 1px solid var(--rule); min-width: 0; }
+.cmp > .label { color: var(--ink-3); font-size: 13.5px; font-weight: 600; padding-right: 12px; }
+.cmp > .first { border-top: 0; }
+.cmp .media { max-width: 240px; }
+.cmp .col-title { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.cmp .col-title .title { font-size: 16px; font-weight: 600; -webkit-line-clamp: 3; }
+.cmp .remove { border: 0; background: none; color: var(--ink-3); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; flex: none; }
+.cmp .quote { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cmp .list { font-size: 14px; }
+.mini-swatches { display: flex; height: 28px; border-radius: 4px; overflow: hidden; }
+.mini-swatches i { flex: 1; }
+.c-scroll { overflow-x: auto; }
+
+.toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.on { opacity: 1; }
+
+@media (max-width: 640px) {
+  .tools { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .search { width: 100%; }
+  .wall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 14px; }
+  .face { font-size: 15px; }
+  .tray p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <h1 class="mark">Omnaton</h1>
+    <p class="made" id="made"></p>
+    <div class="tools">
+      <label class="search">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.6"/><path d="m11 11 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search titles, your notes, tools…" aria-label="Search" autocomplete="off">
+      </label>
+      <select id="sort" aria-label="Order">
+        <option value="new">Newest first</option>
+        <option value="old">Oldest first</option>
+        <option value="shuffle">Shuffle</option>
+      </select>
+      <div class="switch" role="group" aria-label="Layout">
+        <button type="button" data-view="wall">Wall</button>
+        <button type="button" data-view="topics">Topics</button>
+      </div>
+      <a class="btn ghost" href="map.html">Map</a>
+    </div>
+  </div>
+  <nav class="spectrum" id="spectrum" aria-label="Areas"></nav>
+  <div class="ideas" id="ideas"></div>
+  <p class="status" id="status"></p>
+</header>
+<main id="main"></main>
+<div class="tray" id="tray" hidden></div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="d-title"></aside>
+<section class="compare" id="compare" hidden role="dialog" aria-modal="true" aria-label="Side by side"></section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const MAX_PICK = 4;
+const KIND = { video: "Video", audio: "Audio", image: "Image", document: "Document", article: "Web page", thought: "Thought" };
+const S = { area: null, sub: null, concept: null, q: "", sort: "new", view: "wall", picked: [], open: null, rand: new Map() };
+try { S.view = localStorage.getItem("omni.view") || S.view; S.sort = localStorage.getItem("omni.sort") || S.sort; } catch (e) {}
+if (S.sort === "shuffle") S.sort = "new";
+
+const areaOf = new Map(D.areas.map(a => [a.name, a]));
+const colour = name => (areaOf.get(name) || {}).color || "#868e96";
+const byId = new Map();
+D.items.forEach((it, i) => {
+  it._i = i;
+  it._links = new Set([...it.concepts.map(c => c.name), ...it.projects]);
+  it._hay = [it.title, it.summary, it.author, it.category, it.kind, ...it.mine.map(m => m.text), ...it.points,
+    ...it.concepts.map(c => c.name), ...it.projects, it.details].join(" ").toLowerCase();
+  byId.set(it.id, it);
+});
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+function inline(s) {
+  return esc(s)
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+}
+function prose(text) {
+  let out = "", list = false;
+  for (const line of text.split("\n")) {
+    const li = line.match(/^\s*[-*] (?:\[[ xX]\] )?(.*)$/);
+    if (li && !list) { out += '<ul class="list">'; list = true; }
+    if (!li && list) { out += "</ul>"; list = false; }
+    if (li) out += `<li>${inline(li[1])}</li>`;
+    else if (line.trim()) out += `<p>${inline(line.replace(/^#+\s*/, ""))}</p>`;
+  }
+  return out + (list ? "</ul>" : "");
+}
+const dayFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const day = iso => { const d = new Date(iso + "T00:00"); return isNaN(d) ? iso : dayFmt.format(d); };
+const kindLabel = it => it.kind === "short" ? (/instagram\.com/.test(it.url) ? "Reel" : "Short video") : (KIND[it.kind] || "Saved");
+const place = it => it.sub ? `${it.area} › ${it.sub}` : it.area;
+const obsidian = rel => "obsidian://open?path=" + encodeURIComponent(D.vault + "\\" + rel.split("/").join("\\"));
+
+/* ---- filtering ---- */
+function matchesQ(it) {
+  const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every(w => it._hay.includes(w));
+}
+const pool = () => D.items.filter(it => matchesQ(it) && (!S.concept || it._links.has(S.concept)));
+// an item shows in its main category and in every category it's also listed in; a category includes the ones under it
+const at = (p, area, sub) => p.area === area && (sub === null || p.sub === sub || (sub !== "" && p.sub.startsWith(sub + " › ")));
+const inPlace = it => !S.area || it.places.some(p => at(p, S.area, S.sub));
+const areasOf = it => [...new Set(it.places.map(p => p.area))];
+const subsIn = (it, area) => [...new Set(it.places.filter(p => p.area === area).map(p => p.sub))];
+function ordered(list) {
+  if (S.sort === "shuffle") return list.slice().sort((a, b) => S.rand.get(a.id) - S.rand.get(b.id));
+  const dir = S.sort === "old" ? 1 : -1;
+  return list.slice().sort((a, b) => dir * (a.saved.localeCompare(b.saved) || a._i - b._i));
+}
+const tally = (list, keys) => list.reduce((m, it) => { keys(it).forEach(k => m.set(k, (m.get(k) || 0) + 1)); return m; }, new Map());
+
+/* ---- header ---- */
+function renderSpectrum(list) {
+  const byArea = tally(list, areasOf);
+  const areas = D.areas.filter(a => byArea.get(a.name));
+  let html = `<div class="strip">${areas.map(a => `<button type="button" style="--c:${a.color};--n:${byArea.get(a.name)}" class="${S.area && S.area !== a.name ? "dim" : ""}" data-area="${esc(a.name)}" aria-label="${esc(a.name)}: ${byArea.get(a.name)}" title="${esc(a.name)}: ${byArea.get(a.name)}"></button>`).join("")}</div>`;
+  if (S.area) {
+    const a = areaOf.get(S.area) || { name: S.area, color: colour(S.area), subs: [] };
+    const here = list.filter(it => areasOf(it).includes(S.area));
+    const bySub = tally(here, it => subsIn(it, S.area));
+    const subs = [...new Set([...a.subs, ...bySub.keys()])];
+    const shade = i => `color-mix(in oklab, ${a.color} ${[100, 58, 80, 40][i % 4]}%, var(--bg))`;
+    const shown = subs.filter(s => bySub.get(s));
+    html += `<div class="strip sub">${shown.map((s, i) => `<button type="button" style="--c:${shade(i)};--n:${bySub.get(s)}" class="${S.sub !== null && S.sub !== s ? "dim" : ""}" data-sub="${esc(s)}" aria-label="${esc(s || S.area)}: ${bySub.get(s)}" title="${esc(s || S.area)}: ${bySub.get(s)}"></button>`).join("")}</div>`;
+    html += `<div class="keys"><button type="button" class="key back" data-area="">All areas</button>`;
+    html += `<button type="button" class="key" style="--c:${a.color}" data-all-subs aria-pressed="${S.sub === null}"><i></i>All of ${esc(a.name)} <span>${here.length}</span></button>`;
+    html += subs.map(s => `<button type="button" class="key${bySub.get(s) ? "" : " zero"}" style="--c:${shade(shown.indexOf(s) < 0 ? 0 : shown.indexOf(s))}" data-sub="${esc(s)}" aria-pressed="${S.sub === s}"><i></i>${esc(s || "Not in a topic")} <span>${bySub.get(s) || 0}</span></button>`).join("");
+    html += `</div>`;
+  } else {
+    html += `<div class="keys">${D.areas.map(a => `<button type="button" class="key${byArea.get(a.name) ? "" : " zero"}" style="--c:${a.color}" data-area="${esc(a.name)}" aria-pressed="false"><i></i>${esc(a.name)} <span>${byArea.get(a.name) || 0}</span></button>`).join("")}</div>`;
+  }
+  $("#spectrum").innerHTML = html;
+}
+
+function renderIdeas() {
+  const list = D.items.filter(it => matchesQ(it) && inPlace(it));
+  const n = new Map();
+  list.forEach(it => it.concepts.forEach(c => n.set(c.name, (n.get(c.name) || 0) + 1)));
+  let top = [...n].filter(([, k]) => k > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 16);
+  if (S.concept && !top.some(([c]) => c === S.concept)) top = [[S.concept, n.get(S.concept) || 0], ...top];
+  $("#ideas").innerHTML = top.length ? `<span>Comes up more than once</span>` + top.map(([c, k]) =>
+    `<button type="button" class="chip" data-concept="${esc(c)}" aria-pressed="${S.concept === c}">${esc(c)}<b>${k}</b></button>`).join("") : "";
+}
+
+function renderStatus(shown) {
+  const filtered = S.q || S.area || S.concept;
+  const what = [S.area && (S.sub ? `${S.area} › ${S.sub}` : S.area), S.concept, S.q && `“${S.q}”`].filter(Boolean).join(", ");
+  $("#status").innerHTML = filtered
+    ? `${shown} of ${D.items.length} match ${esc(what)}. <button type="button" class="linkish" data-reset>Show everything</button>`
+    : "";
+}
+
+/* ---- wall & topics ---- */
+function face(it, cls = "") {
+  const words = it.mine[0]?.text || it.summary || it.title;
+  const inner = it.cover
+    ? `<img src="${it.cover}" alt="" loading="lazy" decoding="async">`
+    : (cls.includes("small") ? "" : `<p class="face">${esc(clip(words, 260))}</p>`);
+  return `<div class="media${it.cover ? "" : " is-text"} ${cls}" data-open style="--c:${colour(it.area)}">${inner}`;
+}
+function pickButton(it) {
+  const at = S.picked.indexOf(it.id);
+  const full = at < 0 && S.picked.length >= MAX_PICK;
+  return `<button type="button" class="pick" data-pick aria-pressed="${at >= 0}" ${full ? "disabled" : ""}
+    aria-label="${at >= 0 ? "Remove from comparison" : "Pick to compare"}: ${esc(it.title)}"
+    title="${full ? `You can compare up to ${MAX_PICK}` : at >= 0 ? "Remove from comparison" : "Pick to compare"}">${at >= 0 ? at + 1 : "+"}</button>`;
+}
+function tile(it) {
+  const mine = it.mine[0]?.text || "";
+  const below = it.cover ? [mine && `<p class="mine">${esc(mine)}</p>`, it.summary && `<p class="gist">${esc(it.summary)}</p>`]
+    : [mine && it.summary && `<p class="gist">${esc(it.summary)}</p>`];
+  return `<article class="tile" data-id="${esc(it.id)}" style="--c:${colour(it.area)}">
+    ${face(it)}
+      <span class="kind">${kindLabel(it)}</span>
+      ${it.colors.length > 1 ? `<div class="swatches">${it.colors.map(h => `<i style="background:${h}"></i>`).join("")}</div>` : ""}
+      ${it.frames.length > 1 ? `<div class="ticks">${it.frames.map(() => "<i></i>").join("")}</div>` : ""}
+      ${pickButton(it)}
+    </div>
+    <p class="where"><i></i>${esc(it.sub || it.area)}${it.also.length ? ` <span title="Also in ${esc(it.places.slice(1).map(p => p.sub ? p.area + " › " + p.sub : p.area).join(", "))}">+${it.also.length}</span>` : ""}</p>
+    <h3><button type="button" class="title" data-open>${esc(it.title)}</button></h3>
+    ${below.filter(Boolean).join("")}
+  </article>`;
+}
+function row(it) {
+  return `<li class="row" data-id="${esc(it.id)}" style="--c:${colour(it.area)}">
+    ${face(it, "small")}</div>
+    <div><button type="button" class="title" data-open>${esc(it.title)}</button>
+      <p class="gist">${esc(it.mine[0]?.text || it.summary)}</p></div>
+    ${pickButton(it)}
+  </li>`;
+}
+function renderTopics(list) {
+  const areas = [...new Set(list.flatMap(areasOf))].sort((a, b) =>
+    (D.areas.findIndex(x => x.name === a) + 1 || 99) - (D.areas.findIndex(x => x.name === b) + 1 || 99));
+  const narrowed = S.q || S.concept;
+  return areas.map(name => {
+    const a = areaOf.get(name) || { name, color: colour(name), subs: [], board: "" };
+    const here = list.filter(it => areasOf(it).includes(name));
+    const bySub = new Map();
+    here.forEach(it => subsIn(it, name).forEach(s => bySub.set(s, [...(bySub.get(s) || []), it])));
+    const subs = [...a.subs.filter(s => bySub.has(s)), ...[...bySub.keys()].filter(s => !a.subs.includes(s))];
+    const empty = narrowed || S.sub !== null ? [] : a.subs.filter(s => !bySub.has(s));
+    return `<section class="area" style="--c:${a.color}">
+      <header class="area-head"><h2><i></i>${esc(name)}</h2><span class="count">${here.length}</span>
+        ${a.board ? `<a href="${obsidian(a.board)}">Open the ${esc(name)} board in Obsidian</a>` : ""}</header>
+      <div class="topic-grid">${subs.map(s => `<section class="topic"><h3>${esc(s || name)}<span>${bySub.get(s).length}</span></h3>
+        <ul class="rows">${bySub.get(s).map(row).join("")}</ul></section>`).join("")}</div>
+      ${empty.length ? `<p class="empty-subs">Nothing saved yet in ${esc(empty.join(", "))}.</p>` : ""}
+    </section>`;
+  }).join("");
+}
+
+function render() {
+  const base = pool();
+  const list = ordered(base.filter(inPlace));
+  renderSpectrum(base);
+  renderIdeas();
+  renderStatus(list.length);
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === S.view));
+  $("#sort").value = S.sort;
+  const main = $("#main");
+  if (!D.items.length) {
+    main.innerHTML = `<div class="empty"><p>Nothing saved yet. Send something to your bot, then reload this page.</p></div>`;
+  } else if (!list.length) {
+    main.innerHTML = `<div class="empty"><p>Nothing matches ${esc([S.q && `“${S.q}”`, S.concept, S.sub || S.area].filter(Boolean).join(" in "))}.</p><button type="button" class="btn" data-reset>Show everything</button></div>`;
+  } else {
+    main.innerHTML = S.view === "topics" ? renderTopics(list) : `<div class="wall">${list.map(tile).join("")}</div>`;
+  }
+  renderTray();
+}
+
+/* ---- compare tray ---- */
+function renderTray() {
+  const tray = $("#tray");
+  tray.hidden = !S.picked.length;
+  if (!S.picked.length) return;
+  const n = S.picked.length;
+  tray.innerHTML = `<div class="tray-thumbs">${S.picked.map(id => { const it = byId.get(id);
+      return `<button type="button" data-unpick="${esc(id)}" style="--c:${colour(it.area)}" title="Remove ${esc(it.title)}" aria-label="Remove ${esc(it.title)}">${it.cover ? `<img src="${it.cover}" alt="">` : ""}</button>`; }).join("")}</div>
+    <p>${n < 2 ? "Pick one more to compare" : `${n} picked`}</p>
+    <button type="button" class="btn" data-compare ${n < 2 ? "disabled" : ""}>Compare</button>
+    <button type="button" class="btn ghost" data-clear-picks>Clear</button>`;
+}
+function togglePick(id) {
+  const at = S.picked.indexOf(id);
+  if (at >= 0) S.picked.splice(at, 1);
+  else if (S.picked.length < MAX_PICK) S.picked.push(id);
+  render();
+  if (!$("#drawer").hidden) openItem(S.open, false);
+  if (!$("#compare").hidden) S.picked.length > 1 ? openCompare() : closeCompare();
+}
+
+/* ---- one item ---- */
+let opener = null;
+function related(it) {
+  return D.items.filter(o => o !== it)
+    .map(o => ({ o, shared: [...o._links].filter(n => it._links.has(n)) }))
+    .filter(x => x.shared.length)
+    .sort((a, b) => b.shared.length - a.shared.length || b.o.saved.localeCompare(a.o.saved))
+    .slice(0, 8);
+}
+function stage(it) {
+  if (it.video) return `<div class="stage"><video controls preload="metadata" ${it.cover ? `poster="${it.cover}"` : ""} src="${it.video}"></video></div>`;
+  if (it.images.length > 1) return `<div class="gallery">${it.images.map(s => `<img src="${s}" alt="" loading="lazy">`).join("")}</div>`;
+  if (it.cover) return `<div class="stage light"><img src="${it.cover}" alt=""></div>`;
+  return "";
+}
+function openItem(id, focus = true) {
+  const it = byId.get(id);
+  if (!it) return;
+  if (focus) opener = document.activeElement;
+  S.open = id;
+  const c = colour(it.area);
+  const picked = S.picked.includes(id);
+  const sec = (title, body) => body ? `<section><h3>${title}</h3>${body}</section>` : "";
+  const files = [
+    it.pdf && `<a class="btn ghost" href="${it.pdf}" target="_blank">Open the PDF</a>`,
+    it.page && `<a class="btn ghost" href="${it.page}" target="_blank">Whole page screenshot</a>`,
+  ].filter(Boolean).join("");
+  const rel = related(it);
+  const d = $("#drawer");
+  d.style.setProperty("--c", c);
+  d.innerHTML = `
+    <div class="d-top"><p class="where"><i></i>${esc(place(it))}</p><button type="button" class="close" data-close aria-label="Close">×</button></div>
+    <h2 id="d-title">${esc(it.title)}</h2>
+    <p class="meta">${kindLabel(it)}, saved ${day(it.saved)}${it.author ? `, by ${esc(it.author)}` : ""}</p>
+    <div class="actions">
+      <a class="btn" href="${obsidian(it.note)}">Open in Obsidian</a>
+      ${it.url ? `<a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener">Original</a>` : ""}
+      <button type="button" class="btn ghost" data-pick-open ${!picked && S.picked.length >= MAX_PICK ? "disabled" : ""}>${picked ? "Remove from comparison" : "Pick to compare"}</button>
+      ${files}
+    </div>
+    ${stage(it)}
+    ${it.video && it.frames.length > 1 ? `<div class="frames">${it.frames.map(f => `<button type="button" data-seek="${f.t}" aria-label="Jump to ${Math.floor(f.t / 60)}:${String(f.t % 60).padStart(2, "0")}"><img src="${f.src}" alt="" loading="lazy"><span>${Math.floor(f.t / 60)}:${String(f.t % 60).padStart(2, "0")}</span></button>`).join("")}</div>` : ""}
+    ${it.audio.map(s => `<audio controls preload="none" src="${s}"></audio>`).join("")}
+    ${it.colors.length ? `<div class="big-swatches">${it.colors.map(h => `<button type="button" data-copy="${h}" title="Copy ${h}"><i style="background:${h}"></i>${h}</button>`).join("")}</div>` : ""}
+    ${sec("Your note", it.mine.map(m => `<blockquote class="quote">${esc(m.text)}${m.when ? `<small>${day(m.when)}</small>` : ""}</blockquote>`).join("")
+      + it.voice.map(s => `<audio controls preload="none" src="${s}"></audio>`).join(""))}
+    ${sec("Gist", it.summary && `<p class="gist-lg">${inline(it.summary)}</p>`)}
+    ${sec("Key points", it.points.length && `<ul class="list">${it.points.map(p => `<li>${inline(p)}</li>`).join("")}</ul>`)}
+    ${sec(it.kind === "thought" ? "To do" : "Try this", it.todo.length && `<ul class="todo">${it.todo.map(t => `<li class="${t.done ? "done" : ""}">${inline(t.text)}</li>`).join("")}</ul>`)}
+    ${sec(it.kind === "thought" ? "Thoughts" : "Notes", it.details && `<div class="prose">${prose(it.details)}</div>`)}
+    ${sec("Tools & ideas", it.concepts.length && `<div class="chips">${it.concepts.map(k => `<button type="button" class="chip" data-concept-all="${esc(k.name)}" title="${esc(k.says)}">${esc(k.name)}</button>`).join("")}</div>`)}
+    ${sec("For", it.projects.length && `<div class="chips">${it.projects.map(p => `<button type="button" class="chip" data-concept-all="${esc(p)}">${esc(p)}</button>`).join("")}</div>`)}
+    ${sec("Connected to", rel.length && `<ul class="related">${rel.map(({ o, shared }) => `<li data-go="${esc(o.id)}" style="--c:${colour(o.area)}">${face(o, "small")}</div><div><b>${esc(o.title)}</b><span>${esc(place(o))}. Both mention ${esc(shared.slice(0, 3).join(", "))}${shared.length > 3 ? ` and ${shared.length - 3} more` : ""}</span></div></li>`).join("")}</ul>`)}
+    ${sec("Links", it.links.length && `<ul class="links">${it.links.map(l => `<li>${inline(l)}</li>`).join("")}</ul>`)}`;
+  d.hidden = false;
+  $("#scrim").hidden = false;
+  document.body.classList.add("locked");
+  if (focus) { d.scrollTop = 0; d.querySelector("[data-close]").focus(); }
+}
+function closeItem() {
+  $("#drawer").hidden = true;
+  $("#scrim").hidden = true;
+  $("#drawer").innerHTML = "";
+  S.open = null;
+  if ($("#compare").hidden) document.body.classList.remove("locked");
+  if (opener && document.contains(opener)) opener.focus();
+}
+
+/* ---- side by side ---- */
+function openCompare() {
+  const its = S.picked.map(id => byId.get(id));
+  const n = new Map();
+  its.forEach(it => it._links.forEach(c => n.set(c, (n.get(c) || 0) + 1)));
+  const shared = [...n].filter(([, k]) => k > 1).sort((a, b) => b[1] - a[1]);
+  const rows = [
+    ["", it => `<div data-id="${esc(it.id)}">${face(it)}${it.colors.length > 1 ? `<div class="swatches">${it.colors.map(h => `<i style="background:${h}"></i>`).join("")}</div>` : ""}</div>
+      <div class="col-title"><button type="button" class="title" data-open>${esc(it.title)}</button><button type="button" class="remove" data-unpick="${esc(it.id)}">Remove</button></div></div>`],
+    ["Where", it => `<p class="where" style="--c:${colour(it.area)};margin:0"><i></i>${esc(place(it))}</p>`],
+    ["Your note", it => it.mine.map(m => `<blockquote class="quote" style="--c:${colour(it.area)}">${esc(m.text)}</blockquote>`).join("")],
+    ["Gist", it => it.summary && inline(it.summary)],
+    ["Key points", it => it.points.length ? `<ul class="list">${it.points.map(p => `<li>${inline(p)}</li>`).join("")}</ul>` : ""],
+    ["Try this", it => it.todo.length ? `<ul class="todo">${it.todo.map(t => `<li>${inline(t.text)}</li>`).join("")}</ul>` : ""],
+    ["Colours", it => it.colors.length ? `<div class="mini-swatches">${it.colors.map(h => `<i style="background:${h}" title="${h}"></i>`).join("")}</div>` : ""],
+    ["Tools & ideas", it => [...it._links].length ? `<div class="chips">${[...it._links].sort((a, b) => (n.get(b) > 1) - (n.get(a) > 1)).map(c => `<span class="chip${n.get(c) > 1 ? " shared" : ""}">${esc(c)}</span>`).join("")}</div>` : ""],
+    ["Saved", it => `${kindLabel(it)}, ${day(it.saved)}${it.url ? `. <a href="${esc(it.url)}" target="_blank" rel="noopener">Original</a>` : ""}`],
+  ];
+  let grid = "";
+  rows.forEach(([label, cell], r) => {
+    const cells = its.map(cell);
+    if (r && cells.every(c => !c)) return;
+    grid += `<div class="label${r ? "" : " first"}">${label}</div>` + cells.map(c => `<div class="${r ? "" : "first"}">${c || ""}</div>`).join("");
+  });
+  const c = $("#compare");
+  c.innerHTML = `<div class="c-head"><h2>Side by side</h2><button type="button" class="close" data-close-compare aria-label="Close">×</button>
+      <div class="common">${shared.length ? `In common: ${shared.map(([k, m]) => `<span class="chip shared">${esc(k)}<b>${m} of ${its.length}</b></span>`).join("")}` : "Nothing in common: no shared tools, ideas or projects."}</div></div>
+    <div class="c-scroll"><div class="cmp" style="--n:${its.length}">${grid}</div></div>`;
+  c.hidden = false;
+  document.body.classList.add("locked");
+  c.querySelector("[data-close-compare]").focus();
+}
+function closeCompare() {
+  $("#compare").hidden = true;
+  $("#compare").innerHTML = "";
+  if ($("#drawer").hidden) document.body.classList.remove("locked");
+}
+
+/* ---- events ---- */
+function toast(text) {
+  const t = $("#toast");
+  t.textContent = text;
+  t.classList.add("on");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("on"), 1400);
+}
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const reset = () => { S.area = S.sub = S.concept = null; S.q = ""; $("#q").value = ""; render(); };
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, [data-open], [data-go], a");
+  if (!t) { if (e.target === $("#scrim")) closeItem(); return; }
+  const ds = t.dataset;
+  const host = t.closest("[data-id]");
+  if ("area" in ds && t.closest("#spectrum")) { S.area = ds.area && S.area !== ds.area ? ds.area : null; S.sub = null; render(); }
+  else if ("sub" in ds && t.closest("#spectrum")) { S.sub = S.sub === ds.sub ? null : ds.sub; render(); }
+  else if ("allSubs" in ds) { S.sub = null; render(); }
+  else if ("concept" in ds) { S.concept = S.concept === ds.concept ? null : ds.concept; render(); }
+  else if ("conceptAll" in ds) { S.concept = ds.conceptAll; S.area = S.sub = null; closeItem(); render(); window.scrollTo({ top: 0 }); }
+  else if ("reset" in ds) reset();
+  else if ("pick" in ds && host) { e.stopPropagation(); togglePick(host.dataset.id); }
+  else if ("pickOpen" in ds) togglePick(S.open);
+  else if ("unpick" in ds) togglePick(ds.unpick);
+  else if ("clearPicks" in ds) { S.picked = []; render(); }
+  else if ("compare" in ds) openCompare();
+  else if ("closeCompare" in ds) closeCompare();
+  else if ("close" in ds) closeItem();
+  else if ("view" in ds) { S.view = ds.view; save("omni.view", S.view); render(); }
+  else if ("seek" in ds) { const v = $("#drawer video"); if (v) { v.currentTime = +ds.seek; v.play().catch(() => {}); } }
+  else if ("copy" in ds) { navigator.clipboard?.writeText(ds.copy).then(() => toast(`Copied ${ds.copy}`), () => toast(ds.copy)); }
+  else if ("go" in ds) openItem(ds.go);
+  else if ("open" in ds && host) openItem(host.dataset.id);
+});
+$("#q").addEventListener("input", e => { S.q = e.target.value.trim(); render(); });
+$("#sort").addEventListener("change", e => {
+  S.sort = e.target.value;
+  if (S.sort === "shuffle") D.items.forEach(it => S.rand.set(it.id, Math.random()));
+  else save("omni.sort", S.sort);
+  render();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (!$("#drawer").hidden) closeItem(); else if (!$("#compare").hidden) closeCompare(); }
+  else if (e.key === "/" && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); }
+  else if (e.key === "Enter" && e.target.matches(".media[data-open]")) e.target.click();
+});
+
+/* hover a reel to flip through its frames */
+const main = $("#main");
+main.addEventListener("pointermove", e => {
+  const m = e.target.closest(".tile .media");
+  if (!m) return;
+  const it = byId.get(m.closest("[data-id]").dataset.id);
+  if (!it || it.frames.length < 2) return;
+  const r = m.getBoundingClientRect();
+  const i = Math.max(0, Math.min(it.frames.length - 1, Math.floor((e.clientX - r.left) / r.width * it.frames.length)));
+  if (m._at === i) return;
+  m._at = i;
+  m.querySelector("img").src = it.frames[i].src;
+  m.querySelectorAll(".ticks i").forEach((t, j) => t.classList.toggle("on", j === i));
+});
+main.addEventListener("pointerout", e => {
+  const m = e.target.closest(".tile .media");
+  if (!m || m.contains(e.relatedTarget) || m._at === undefined) return;
+  const it = byId.get(m.closest("[data-id]").dataset.id);
+  m._at = undefined;
+  m.querySelector("img").src = it.cover;
+  m.querySelectorAll(".ticks i").forEach(t => t.classList.remove("on"));
+});
+
+const made = new Date(D.made);
+$("#made").textContent = `${D.items.length} saved. Page made ${isNaN(made) ? D.made : made.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}; reload after saving something new.`;
+render();
+</script>
+</body>
+</html>

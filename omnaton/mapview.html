@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omnaton map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eff1ee;
+  --panel: #fbfcfb;
+  --raise: #ffffff;
+  --ink: #17191c;
+  --ink-2: #4a4f57;
+  --ink-3: #757b84;
+  --line: #dadcd7;
+  --line-2: #bfc3bc;
+  --link: #a3a8a2;
+  --hull: .09;
+  --shadow: 0 1px 2px rgba(23, 25, 28, .06), 0 10px 30px rgba(23, 25, 28, .10);
+  --font: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131518; --panel: #1a1d21; --raise: #23272c; --ink: #eceef0; --ink-2: #b4b9c0; --ink-3: #8a9099;
+    --line: #2b2f35; --line-2: #40454d; --link: #50565e; --hull: .17;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131518; --panel: #1a1d21; --raise: #23272c; --ink: #eceef0; --ink-2: #b4b9c0; --ink-3: #8a9099;
+  --line: #2b2f35; --line-2: #40454d; --link: #50565e; --hull: .17;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .4);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.45 var(--font);
+  display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+a { color: inherit; }
+
+/* ---- header ------------------------------------------------------------------------------------------------- */
+.top { display: flex; align-items: center; gap: 18px; padding: 12px 20px 10px; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: -.015em; }
+.brand small { font-weight: 500; font-size: 13px; color: var(--ink-3); margin-left: 6px; letter-spacing: 0; }
+.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--line); }
+.tabs button {
+  border: 0; background: transparent; cursor: pointer; font-weight: 600; color: var(--ink-2);
+  padding: 5px 14px; border-radius: 7px;
+}
+.tabs button[aria-selected="true"] { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.wall { font-weight: 600; color: var(--ink-2); text-decoration: none; }
+.wall:hover { color: var(--ink); text-decoration: underline; }
+.search { margin-left: auto; position: relative; }
+.search input {
+  width: 300px; font: inherit; color: var(--ink); background: var(--raise);
+  border: 1px solid var(--line-2); border-radius: 9px; padding: 7px 92px 7px 12px;
+}
+.search input::placeholder { color: var(--ink-3); }
+.search output { position: absolute; right: 34px; top: 9px; font-size: 12px; color: var(--ink-3); pointer-events: none; }
+
+/* areas → sub-categories: the legend, and a way in */
+.areas { display: flex; gap: 8px; padding: 0 20px 12px; }
+.area { min-width: 70px; display: flex; flex-direction: column; gap: 6px; }
+.segs { display: flex; gap: 2px; height: 10px; }
+.seg { flex: 1 1 0; min-width: 3px; border: 0; padding: 0; background: var(--c); border-radius: 2px; cursor: pointer; }
+.seg:first-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+.seg:last-child { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+.seg:hover, .seg.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.area-name {
+  border: 0; background: none; padding: 0; cursor: pointer; text-align: left;
+  font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap;
+}
+.area-name span { color: var(--ink-3); font-weight: 500; margin-left: 5px; }
+.area-name:hover { text-decoration: underline; }
+
+/* ---- main ---------------------------------------------------------------------------------------------------- */
+main { position: relative; overflow: hidden; border-top: 1px solid var(--line); }
+.view { position: absolute; inset: 0; }
+.view[hidden] { display: none; }
+#svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+#svg.panning { cursor: grabbing; }
+.hull { opacity: var(--hull); }
+.area-label { font-size: 30px; font-weight: 800; letter-spacing: -.025em; fill: var(--ink); }
+.area-label tspan { font-size: 17px; font-weight: 600; fill: var(--ink-3); letter-spacing: 0; }
+.sub-label { font-size: 13px; font-weight: 700; fill: var(--ink-2); }
+.sub-label tspan { font-weight: 500; fill: var(--ink-3); }
+.halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.link { stroke: var(--link); stroke-width: 1; opacity: .7; fill: none; vector-effect: non-scaling-stroke; }
+.save { cursor: pointer; outline: none; }
+.save .ring { fill: var(--c); }
+.save .blank { fill: var(--raise); }
+.save .glyph { font-size: 10px; font-weight: 700; fill: var(--ink-3); text-anchor: middle; }
+.save .lbl { font-size: 11px; font-weight: 500; fill: var(--ink-2); text-anchor: middle; }
+.save:hover .ring, .save:focus-visible .ring, .save.sel .ring { stroke: var(--ink); stroke-width: 2.5; }
+.far .save .lbl, .far .sub-label { display: none; }
+.thread { cursor: pointer; outline: none; }
+.thread rect { fill: var(--raise); stroke: var(--line-2); }
+.thread text { font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+.thread .n { font-weight: 500; fill: var(--ink-3); }
+.thread:hover rect, .thread:focus-visible rect, .thread.sel rect { stroke: var(--ink); stroke-width: 1.5; }
+.save, .thread, .link { transition: opacity .15s; }
+.focusing .save:not(.hot), .focusing .thread:not(.hot) { opacity: .14; }
+.focusing .link { opacity: .1; }
+.focusing .link.hot { opacity: 1; stroke: var(--ink-2); stroke-width: 1.6; }
+
+.mapctl {
+  position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 12px;
+  font-size: 12.5px; color: var(--ink-3);
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--raise);
+  color: var(--ink); padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+  text-decoration: none; white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.tip {
+  position: absolute; z-index: 5; pointer-events: none; max-width: 300px; padding: 9px 11px; border-radius: 8px;
+  background: var(--raise); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 12.5px;
+}
+.tip b { display: block; font-size: 13px; line-height: 1.3; }
+.tip .where { margin: 2px 0 4px; }
+.tip p { margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- reading panel ------------------------------------------------------------------------------------------- */
+.panel {
+  position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: min(430px, 100%); overflow: auto;
+  background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow); padding: 14px 24px 48px;
+  animation: slide .18s ease-out;
+}
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+.panel .close {
+  position: sticky; top: 0; float: right; margin-right: -10px; width: 34px; height: 34px; border-radius: 8px;
+  border: 0; background: var(--panel); font-size: 22px; line-height: 1; color: var(--ink-2); cursor: pointer;
+}
+.panel .close:hover { background: var(--line); color: var(--ink); }
+.media { margin: 6px 0 14px; display: flex; gap: 6px; overflow-x: auto; }
+.media video, .media img { display: block; max-width: 100%; max-height: 50vh; border-radius: 8px; background: #000; margin: 0 auto; }
+.media img { background: var(--line); }
+.panel h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.015em; margin: 6px 0 6px; }
+.where { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin: 0 0 4px; }
+.where .dot { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.when { font-size: 12.5px; color: var(--ink-3); margin: 0 0 14px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.mine { border-left: 3px solid var(--ink); padding: 2px 0 2px 12px; margin: 0 0 16px; }
+.mine b { font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.mine p { margin: 2px 0 8px; font-size: 15.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.gist { font-size: 15px; line-height: 1.55; margin: 0 0 16px; }
+.panel h3 { font-size: 13.5px; margin: 22px 0 8px; color: var(--ink); }
+.panel ul { margin: 0; padding-left: 18px; }
+.panel li { margin: 0 0 6px; line-height: 1.45; }
+.details { white-space: pre-line; color: var(--ink-2); font-size: 13.5px; }
+.todo { list-style: none; padding: 0 !important; }
+.todo li { display: flex; gap: 9px; }
+.todo li::before { content: ""; flex: none; width: 13px; height: 13px; margin-top: 3px; border: 1.5px solid var(--ink-3); border-radius: 3px; }
+.rel { list-style: none; padding: 0 !important; }
+.rel button, .cmp button.who {
+  display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; padding: 6px;
+  margin: 0 -6px; background: none; border-radius: 8px; cursor: pointer;
+}
+.rel button:hover, .cmp button.who:hover { background: var(--line); }
+.rel small { display: block; color: var(--ink-3); font-size: 12px; }
+.mini { width: 36px; height: 48px; flex: none; border-radius: 4px; object-fit: cover; background: var(--c); border: 2px solid var(--c); }
+span.mini { display: grid; place-items: center; font-size: 9px; font-weight: 700; color: var(--ink-3); background: var(--raise); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line-2); background: var(--raise); padding: 3px 10px; border-radius: 999px; font-size: 12.5px;
+  font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.chip:hover { border-color: var(--ink); }
+.chip span { color: var(--ink-3); font-weight: 500; }
+.chip.plain { cursor: default; font-weight: 500; color: var(--ink-2); background: none; border-style: dashed; }
+.chip.plain:hover { border-color: var(--line-2); }
+.chip i, .swatch-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--h); flex: none; }
+.cmp { list-style: none; padding: 0 !important; }
+.cmp li { padding: 10px 0; border-top: 1px solid var(--line); margin: 0; }
+.cmp li:first-child { border-top: 0; }
+.cmp b { display: block; line-height: 1.3; }
+.cmp small { color: var(--ink-3); font-size: 12px; }
+.cmp p { margin: 6px 0 0 46px; color: var(--ink-2); font-size: 13.5px; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 2px; }
+.swatch {
+  width: 34px; height: 34px; border: 0; padding: 0; background: var(--h); cursor: copy; border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .25);
+}
+.swatches .swatch:first-child { border-radius: 6px 2px 2px 6px; }
+.swatches .swatch:last-child { border-radius: 2px 6px 6px 2px; }
+.cap { font-size: 12px; color: var(--ink-3); margin: 6px 0 0; }
+
+/* ---- brainstorm ---------------------------------------------------------------------------------------------- */
+.brainstorm { overflow: auto; padding: 22px 20px 70px; }
+.inner { max-width: 1180px; margin: 0 auto; }
+.brainstorm h2 { font-size: 19px; letter-spacing: -.01em; margin: 0 0 2px; }
+.lede { color: var(--ink-2); margin: 0 0 14px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: start; }
+.card {
+  display: grid; grid-template-columns: 150px 1fr; gap: 16px; background: var(--raise);
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-height: 230px;
+}
+.card .pic { width: 150px; aspect-ratio: 3 / 4; border-radius: 7px; overflow: hidden; background: var(--c); border: 0; padding: 0; cursor: pointer; }
+.card .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .pic span { display: grid; place-items: center; height: 100%; font-weight: 800; color: var(--bg); font-size: 15px; }
+.card h3 { margin: 4px 0 6px; font-size: 18px; line-height: 1.25; letter-spacing: -.01em; }
+.card h3 button { all: unset; cursor: pointer; }
+.card h3 button:hover { text-decoration: underline; }
+.card h3 button:focus-visible { outline: 2px solid var(--ink); }
+.card p { margin: 0 0 8px; color: var(--ink-2); font-size: 13.5px; }
+.card > div { min-width: 0; overflow-wrap: anywhere; }
+.card .mine { margin: 8px 0; }
+.card .mine p, .words blockquote p { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.card .mine p { font-size: 14px; margin: 0; -webkit-line-clamp: 4; }
+.words blockquote p { -webkit-line-clamp: 6; }
+.card .row { display: flex; gap: 8px; margin-top: 8px; }
+.plus { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.plus .sign { font-size: 40px; font-weight: 300; line-height: 1; color: var(--ink-3); }
+.plus small { color: var(--ink-3); font-size: 12px; }
+.shared { margin: 14px 0 0; color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 48px; margin-top: 44px; }
+.grid section > p { color: var(--ink-3); margin: 0 0 14px; font-size: 13px; }
+.theme { display: grid; grid-template-columns: 150px 1fr 26px; align-items: center; gap: 10px; margin: 0 0 7px; }
+.theme > button { all: unset; cursor: pointer; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.theme > button:hover { text-decoration: underline; }
+.theme > button:focus-visible { outline: 2px solid var(--ink); }
+.bar { display: flex; gap: 2px; height: 14px; }
+.bar i { background: var(--c); border-radius: 2px; }
+.bar i:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.bar i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.theme output { font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.pal { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; margin: 0 0 12px; }
+.pal .who { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+.pal .who:hover { text-decoration: underline; }
+.pal .who:focus-visible { outline: 2px solid var(--ink); }
+.pal .who small { font-weight: 500; color: var(--ink-3); margin-left: 6px; }
+.pal .swatch { width: 28px; height: 28px; }
+.todos { list-style: none; padding: 0; margin: 0; }
+.todos li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.todos li:first-child { border-top: 0; }
+.todos li::before { content: ""; flex: none; width: 13px; height: 13px; margin-top: 4px; border: 1.5px solid var(--ink-3); border-radius: 3px; }
+.todos button { all: unset; cursor: pointer; display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
+.todos button:hover { text-decoration: underline; color: var(--ink); }
+.words blockquote { margin: 0 0 14px; padding: 2px 0 2px 14px; border-left: 3px solid var(--c); overflow-wrap: anywhere; }
+.words blockquote p { margin: 0; font-size: 16px; line-height: 1.45; white-space: pre-line; }
+.words blockquote button { all: unset; cursor: pointer; font-size: 12.5px; color: var(--ink-3); }
+.words blockquote button:hover { text-decoration: underline; color: var(--ink); }
+.empty { color: var(--ink-3); font-size: 13.5px; }
+
+footer { padding: 7px 20px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); }
+.toast {
+  position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; z-index: 9;
+}
+
+@media (max-width: 860px) {
+  .search { margin-left: 0; width: 100%; }
+  .search input { width: 100%; }
+  .areas { overflow-x: auto; }
+  .pair { grid-template-columns: 1fr; }
+  .plus { flex-direction: row; }
+  .grid { grid-template-columns: 1fr; }
+  .card { grid-template-columns: 110px 1fr; }
+  .card .pic { width: 110px; }
+  .mapctl .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+  .save, .thread, .link { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Omnaton <small id="count"></small></div>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="tab-map" aria-controls="map" aria-selected="true">Map</button>
+    <button role="tab" id="tab-spark" aria-controls="spark" aria-selected="false">Brainstorm</button>
+  </nav>
+  <a class="wall" id="wall" hidden>Picture wall</a>
+  <label class="search">
+    <input id="q" type="search" placeholder="Find a save, tool or idea" autocomplete="off" aria-label="Find a save, tool or idea">
+    <output id="hits"></output>
+  </label>
+</header>
+<div class="areas" id="areas" aria-label="Areas and sub-categories"></div>
+<main>
+  <section class="view" id="map" role="tabpanel" aria-labelledby="tab-map">
+    <svg id="svg" aria-label="Map of everything you saved">
+      <defs><clipPath id="frame" clipPathUnits="userSpaceOnUse"><rect x="-21" y="-28" width="42" height="56" rx="4"/></clipPath></defs>
+      <g id="world"><g id="hulls"></g><g id="links"></g><g id="labels"></g><g id="threads"></g><g id="saves"></g></g>
+    </svg>
+    <div class="mapctl">
+      <button class="btn" id="fit">Show everything</button>
+      <span class="hint">Scroll to zoom, drag to move. Click a picture to read it, a pill to compare what each save says.</span>
+    </div>
+  </section>
+  <section class="view brainstorm" id="spark" role="tabpanel" aria-labelledby="tab-spark" hidden>
+    <div class="inner">
+      <h2>Two saves, one idea</h2>
+      <p class="lede">Two things you saved, from different corners. What could you make with both?</p>
+      <div class="pair">
+        <article class="card" id="cardA"></article>
+        <div class="plus"><span class="sign" aria-hidden="true">+</span><button class="btn" id="shuffle">Shuffle</button><small>or press Space</small></div>
+        <article class="card" id="cardB"></article>
+      </div>
+      <div class="shared" id="shared"></div>
+      <div class="grid">
+        <section><h2>What you keep saving</h2><p>Ideas that show up in more than one save, coloured by area.</p><div id="themes"></div></section>
+        <section><h2>Colours you've saved</h2><p>Click a colour to copy its hex code.</p><div id="colours"></div></section>
+        <section><h2>Things to try</h2><p>Every open to-do from your saves. Tick them off in Obsidian.</p><ul class="todos" id="todos"></ul></section>
+        <section class="words"><h2>Your own words</h2><p>What you said about the things you saved.</p><div id="words"></div></section>
+      </div>
+    </div>
+  </section>
+  <aside class="panel" id="panel" hidden aria-live="polite"></aside>
+  <div class="tip" id="tip" hidden></div>
+</main>
+<footer id="made"></footer>
+
+<script>
+(() => {
+"use strict";
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NS = "http://www.w3.org/2000/svg";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const S = D.saves, T = D.threads;
+const AREAS = D.areas;
+const colourOf = area => (AREAS.find(a => a.name === area) || {}).color || "#868e96";
+const KIND = { short: "Short video", video: "Video", audio: "Audio", image: "Image", document: "Document",
+               article: "Web page", thought: "Your thought" };
+const GLYPH = { short: "VID", video: "VID", audio: "AUD", image: "IMG", document: "DOC", article: "WEB", thought: "NOTE" };
+const subName = s => s.sub || "General";
+const where = s => `${esc(s.area)} › ${esc(subName(s))}`;
+const day = iso => { const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+S.forEach((s, i) => { s.i = i; s.c = colourOf(s.area); s.threads = []; });
+T.forEach((t, k) => { t.k = k; t.saves.forEach(i => S[i].threads.push(k)); });
+
+$("count").textContent = plural(S.length, "save");
+$("made").textContent = `Built ${D.made}. Omnaton rebuilds this page after every save; refresh to see the newest.`;
+if (D.wall) { const w = $("wall"); w.href = D.wall; w.hidden = false; }
+
+/* shared ideas between save i and the others: [[j, [idea names]], ...], most shared first */
+function related(i) {
+  const m = new Map();
+  for (const k of S[i].threads) for (const j of T[k].saves) if (j !== i) {
+    if (!m.has(j)) m.set(j, []);
+    m.get(j).push(T[k].name);
+  }
+  return [...m].sort((a, b) => b[1].length - a[1].length);
+}
+const thumbHtml = (s, cls = "mini") => s.thumb
+  ? `<img class="${cls}" style="--c:${s.c}" src="${esc(s.thumb)}" alt="" loading="lazy">`
+  : `<span class="${cls}" style="--c:${s.c}">${GLYPH[s.kind] || "NOTE"}</span>`;
+
+/* ---- areas bar -------------------------------------------------------------------------------------------------- */
+function subsOf(area) {
+  const counts = new Map();
+  for (const s of S) if (s.area === area.name) counts.set(subName(s), (counts.get(subName(s)) || 0) + 1);
+  const order = [...area.subs, "General"];
+  return [...counts].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+}
+$("areas").innerHTML = AREAS.map(a => {
+  const subs = subsOf(a), n = subs.reduce((t, [, c]) => t + c, 0);
+  return `<div class="area" style="flex:${n} 1 0;--c:${a.color}">
+    <div class="segs">${subs.map(([sub, c]) => `<button class="seg" style="flex-grow:${c}" data-area="${esc(a.name)}" data-sub="${esc(sub)}" aria-label="${esc(a.name)} › ${esc(sub)}: ${plural(c, "save")}"></button>`).join("")}</div>
+    <button class="area-name" data-area="${esc(a.name)}">${esc(a.name)}<span>${n}</span></button></div>`;
+}).join("");
+
+/* ---- map: layout -------------------------------------------------------------------------------------------------- */
+const FW = 42, FH = 56;                  // a save's picture
+const SAVE_BOX = { hw: 48, hh: 42 };     // half-size it takes up with its label
+const ctx = document.createElement("canvas").getContext("2d");
+const measure = (txt, font) => { ctx.font = font; return ctx.measureText(txt).width; };
+const short = (t, n = 19) => t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
+let nodes = [], links = [], groups = [];
+
+function pack(circles, gap, aspect) {
+  // biggest first, each in a free spot near the middle that keeps the whole thing closest to the screen's shape
+  const placed = [];
+  const size = () => {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const c of placed) { x1 = Math.min(x1, c.x - c.r); y1 = Math.min(y1, c.y - c.r); x2 = Math.max(x2, c.x + c.r); y2 = Math.max(y2, c.y + c.r); }
+    return Math.max((x2 - x1) / aspect, y2 - y1);
+  };
+  for (const c of circles) {
+    if (!placed.length) { c.x = 0; c.y = 0; placed.push(c); continue; }
+    let best = null, first = 0;
+    for (let d = 10; !first || d <= first + 80; d += 10) for (let a = 0; a < 72; a++) {
+      const t = (a / 72) * Math.PI * 2, x = Math.cos(t) * d, y = Math.sin(t) * d;
+      if (!placed.every(p => Math.hypot(p.x - x, p.y - y) >= p.r + c.r + gap)) continue;
+      first = first || d;
+      c.x = x; c.y = y; placed.push(c);
+      const score = size() + d * .1;
+      placed.pop();
+      if (!best || score < best.score) best = { x, y, score };
+    }
+    c.x = best.x; c.y = best.y;
+    placed.push(c);
+  }
+}
+
+function layout() {
+  const byArea = new Map();
+  for (const s of S) {
+    if (!byArea.has(s.area)) byArea.set(s.area, new Map());
+    const subs = byArea.get(s.area);
+    if (!subs.has(subName(s))) subs.set(subName(s), []);
+    subs.get(subName(s)).push(s);
+  }
+  groups = [...byArea].map(([area, subs]) => {
+    const g = { area, c: colourOf(area), n: 0, subs: [...subs].map(([name, saves]) => ({ name, saves, n: saves.length })) };
+    g.subs.forEach(sb => { sb.r = 30 + 40 * Math.sqrt(sb.n); g.n += sb.n; });
+    g.subs.sort((a, b) => b.n - a.n);
+    pack(g.subs, 16, 1.3);
+    g.r = Math.max(...g.subs.map(sb => Math.hypot(sb.x, sb.y) + sb.r)) + 10;
+    return g;
+  }).sort((a, b) => b.n - a.n);
+  pack(groups, 70, Math.max(1, svg.clientWidth / Math.max(svg.clientHeight, 1)) || 1.6);
+
+  nodes = []; links = [];
+  for (const g of groups) for (const sb of g.subs) {
+    sb.ax = g.x + sb.x; sb.ay = g.y + sb.y;
+    sb.saves.forEach((s, j) => {      // newest in the middle of its sub-category
+      const t = j * 2.39996, r = 30 * Math.sqrt(j + .3);
+      nodes.push(s.node = { kind: "s", s, x: sb.ax + Math.cos(t) * r, y: sb.ay + Math.sin(t) * r, ax: sb.ax, ay: sb.ay, ...SAVE_BOX });
+    });
+  }
+  const font = getComputedStyle(document.body).fontFamily;
+  for (const g of groups) if (g.subs.length > 1 || g.subs[0].name !== "General") for (const sb of g.subs) {
+    // a sub-category's name: kept just above its saves, pushing aside whatever would cover it
+    sb.lw = measure(`${sb.name} ${sb.n}`, `700 13px ${font}`) / 2 + 4;
+    nodes.push(sb.label = { kind: "l", sb, x: sb.ax, y: sb.ay - 60, hw: sb.lw, hh: 9 });
+  }
+  for (const t of T) {
+    t.w = measure(t.name, `600 11.5px ${font}`) + measure(String(t.saves.length), `500 11.5px ${font}`) + (t.hex ? 38 : 26);
+    const ms = t.saves.map(i => S[i].node);
+    nodes.push(t.node = { kind: "t", t, x: ms.reduce((a, m) => a + m.x, 0) / ms.length + 1, y: ms.reduce((a, m) => a + m.y, 0) / ms.length + 1, hw: t.w / 2 + 4, hh: 15, deg: ms.length });
+    for (const m of ms) links.push({ s: m, t: t.node });
+  }
+  simulate(nodes.length > 300 ? 160 : 320);
+  for (const g of groups) for (const sb of g.subs) {
+    if (sb.label) { sb.lx = sb.label.x; sb.ly = sb.label.y + 4.5; }
+    else { sb.lw = 0; sb.lx = g.subs[0].ax; sb.ly = Math.min(...sb.saves.map(s => s.node.y)) - FH / 2; }
+  }
+}
+
+function simulate(ticks) {
+  const pad = 6;
+  for (let i = 0; i < ticks + 60; i++) {
+    const alpha = Math.max(0, 1 - i / ticks);     // the last 60 rounds only untangle overlaps
+    if (alpha > 0) {
+      for (const l of links) {                    // a shared idea sits among the saves that share it
+        const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.hypot(dx, dy) || 1, f = (d - 80) / d * .1 * alpha;
+        l.s.x += dx * f * .12; l.s.y += dy * f * .12;
+        l.t.x -= dx * f / l.t.deg * 2.2; l.t.y -= dy * f / l.t.deg * 2.2;
+      }
+      for (const n of nodes) if (n.kind === "s") {  // saves stay in their sub-category
+        n.x += (n.ax - n.x) * .12 * alpha; n.y += (n.ay - n.y) * .12 * alpha;
+      }
+    }
+    for (const n of nodes) if (n.kind === "l") {    // labels ride on top of their saves
+      const ss = n.sb.saves.map(s => s.node);
+      const tx = ss.reduce((a, m) => a + m.x, 0) / ss.length, ty = Math.min(...ss.map(m => m.y)) - FH / 2 - 22;
+      n.x += (tx - n.x) * .5; n.y += (ty - n.y) * .5;
+    }
+    for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) {
+      const p = nodes[a], q = nodes[b];
+      const dx = q.x - p.x, dy = q.y - p.y;
+      const ox = p.hw + q.hw + pad - Math.abs(dx), oy = p.hh + q.hh + pad - Math.abs(dy);
+      if (ox > 0 && oy > 0) {
+        if (ox < oy) { const m = (dx < 0 ? -ox : ox) / 2; p.x -= m; q.x += m; }
+        else { const m = (dy < 0 ? -oy : oy) / 2; p.y -= m; q.y += m; }
+      }
+    }
+  }
+}
+
+function hull(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+/* ---- map: drawing ------------------------------------------------------------------------------------------------- */
+function draw() {
+  const hulls = [], labels = [];
+  for (const g of groups) {
+    const pts = [];
+    for (const sb of g.subs) {
+      for (const s of sb.saves) { const n = s.node; pts.push([n.x - n.hw, n.y - n.hh], [n.x + n.hw, n.y - n.hh], [n.x - n.hw, n.y + n.hh], [n.x + n.hw, n.y + n.hh]); }
+      pts.push([sb.lx - sb.lw, sb.ly - 14], [sb.lx + sb.lw, sb.ly - 14]);
+    }
+    for (const t of T) if (t.saves.every(i => S[i].area === g.area)) {   // ideas shared only inside this area
+      const n = t.node;
+      pts.push([n.x - n.hw, n.y - n.hh], [n.x + n.hw, n.y - n.hh], [n.x - n.hw, n.y + n.hh], [n.x + n.hw, n.y + n.hh]);
+    }
+    const h = hull(pts);
+    const d = "M" + h.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L") + "Z";
+    hulls.push(`<path class="hull" d="${d}" fill="${g.c}" stroke="${g.c}" stroke-width="44" stroke-linejoin="round"/>`);
+    g.bx = Math.min(...pts.map(p => p[0])) - 22; g.by = Math.min(...pts.map(p => p[1])) - 22;
+    g.bx2 = Math.max(...pts.map(p => p[0])) + 22; g.by2 = Math.max(...pts.map(p => p[1])) + 22;
+    labels.push(`<text class="area-label halo" text-anchor="middle" x="${(g.bx + g.bx2) / 2}" y="${g.by - 12}">${esc(g.area)} <tspan>${g.n}</tspan></text>`);
+    if (g.subs.length > 1 || g.subs[0].name !== "General")
+      for (const sb of g.subs) labels.push(`<text class="sub-label halo" text-anchor="middle" x="${sb.lx}" y="${sb.ly}">${esc(sb.name)} <tspan>${sb.n}</tspan></text>`);
+  }
+  $("hulls").innerHTML = hulls.join("");
+  $("labels").innerHTML = labels.join("");
+  $("links").innerHTML = links.map((l, k) => `<line class="link" data-l="${k}" x1="${l.s.x.toFixed(1)}" y1="${l.s.y.toFixed(1)}" x2="${l.t.x.toFixed(1)}" y2="${l.t.y.toFixed(1)}"/>`).join("");
+  $("threads").innerHTML = T.map(t => {
+    const n = t.node, x0 = -t.w / 2;
+    return `<g class="thread" data-t="${t.k}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(t.name)}, shared by ${t.saves.length} saves">
+      <rect x="${x0}" y="-11" width="${t.w}" height="22" rx="11"/>
+      ${t.hex ? `<circle cx="${x0 + 13}" cy="0" r="5" fill="${t.hex}"/>` : ""}
+      <text x="${x0 + (t.hex ? 24 : 12)}" y="4">${esc(t.name)} <tspan class="n">${t.saves.length}</tspan></text></g>`;
+  }).join("");
+  $("saves").innerHTML = S.map(s => {
+    const n = s.node;
+    const pic = s.thumb
+      ? `<rect class="blank" x="-21" y="-28" width="42" height="56" rx="4"/><image href="${esc(s.thumb)}" x="-21" y="-28" width="42" height="56" preserveAspectRatio="xMidYMid slice" clip-path="url(#frame)"/>`
+      : `<rect class="blank" x="-21" y="-28" width="42" height="56" rx="4"/><text class="glyph" y="4">${GLYPH[s.kind] || "NOTE"}</text>`;
+    return `<g class="save" data-s="${s.i}" style="--c:${s.c}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(s.title)}, ${where(s)}">
+      <rect class="ring" x="-23.5" y="-30.5" width="47" height="61" rx="6"/>${pic}
+      <text class="lbl halo" y="${FH / 2 + 15}">${esc(short(s.title))}</text></g>`;
+  }).join("");
+}
+
+/* ---- map: pan & zoom ---------------------------------------------------------------------------------------------- */
+const svg = $("svg"), world = $("world");
+let view = { x: 0, y: 0, k: 1 }, anim = 0;
+function apply() {
+  world.setAttribute("transform", `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`);
+  svg.classList.toggle("far", view.k < .5);
+}
+function visibleWidth() {
+  const w = svg.clientWidth;
+  return !$("panel").hidden && w > 860 ? w - $("panel").offsetWidth : w;
+}
+function zoomTo(x1, y1, x2, y2, maxK = 1.4) {
+  const W = visibleWidth(), H = svg.clientHeight, pad = 60;
+  const k = Math.min((W - pad * 2) / Math.max(x2 - x1, 1), (H - pad * 2) / Math.max(y2 - y1, 1), maxK);
+  const to = { k, x: W / 2 - (x1 + x2) / 2 * k, y: H / 2 - (y1 + y2) / 2 * k };
+  if (reduced) { view = to; apply(); return; }
+  const from = { ...view }, t0 = performance.now(), id = ++anim;
+  const step = now => {
+    if (id !== anim) return;
+    const p = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - p, 3);
+    view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k + (to.k - from.k) * e };
+    apply();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function fitAll() {
+  if (!groups.length) return;
+  zoomTo(Math.min(...groups.map(g => g.bx)), Math.min(...groups.map(g => g.by - 40)),
+         Math.max(...groups.map(g => g.bx2), ...T.map(t => t.node.x + t.node.hw)), Math.max(...groups.map(g => g.by2)), 1.5);
+}
+function showNodes(list, maxK) {
+  if (!list.length) return;
+  zoomTo(Math.min(...list.map(n => n.x - n.hw)), Math.min(...list.map(n => n.y - n.hh)) - 30,
+         Math.max(...list.map(n => n.x + n.hw)), Math.max(...list.map(n => n.y + n.hh)), maxK);
+}
+function keepInView(n) {
+  const W = visibleWidth(), H = svg.clientHeight, sx = view.x + n.x * view.k, sy = view.y + n.y * view.k;
+  if (sx < 60 || sx > W - 60 || sy < 60 || sy > H - 60)
+    zoomTo(n.x - W / 2 / view.k, n.y - H / 2 / view.k, n.x + W / 2 / view.k, n.y + H / 2 / view.k, view.k);
+}
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  anim++;
+  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const k = Math.min(3, Math.max(.15, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))));
+  view.x = px - (px - view.x) * k / view.k; view.y = py - (py - view.y) * k / view.k; view.k = k;
+  apply();
+}, { passive: false });
+let drag = null;
+svg.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, onNode: !!e.target.closest(".save,.thread") };
+});
+addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  if (!drag.moved) { drag.moved = true; anim++; svg.classList.add("panning"); hideTip(); svg.setPointerCapture?.(e.pointerId); }
+  view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+});
+addEventListener("pointerup", e => {
+  if (!drag) return;
+  const was = drag; drag = null; svg.classList.remove("panning");
+  if (was.moved) return;
+  const sv = e.target.closest?.(".save"), th = e.target.closest?.(".thread");
+  if (sv) openSave(+sv.dataset.s);
+  else if (th) openThread(+th.dataset.t);
+  else if (e.target.closest?.("#svg")) closePanel();
+});
+svg.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const sv = e.target.closest(".save"), th = e.target.closest(".thread");
+  if (sv) { e.preventDefault(); openSave(+sv.dataset.s); }
+  if (th) { e.preventDefault(); openThread(+th.dataset.t); }
+});
+$("fit").onclick = () => { clearFocus(); closePanel(); fitAll(); };
+addEventListener("resize", () => apply());
+
+/* ---- highlighting ----------------------------------------------------------------------------------------------- */
+let selected = null;   // {s: i} or {t: k}
+function focus(saveIds, threadIds) {
+  world.classList.add("focusing");
+  const ss = new Set(saveIds), ts = new Set(threadIds);
+  document.querySelectorAll(".save").forEach(el => el.classList.toggle("hot", ss.has(+el.dataset.s)));
+  document.querySelectorAll(".thread").forEach(el => el.classList.toggle("hot", ts.has(+el.dataset.t)));
+  document.querySelectorAll(".link").forEach(el => { const l = links[+el.dataset.l]; el.classList.toggle("hot", ts.has(l.t.t.k) && ss.has(l.s.s.i)); });
+}
+function clearFocus() {
+  world.classList.remove("focusing");
+  document.querySelectorAll(".hot,.sel").forEach(el => el.classList.remove("hot", "sel"));
+}
+function focusSave(i) {
+  const ts = S[i].threads, ss = new Set([i]);
+  ts.forEach(k => T[k].saves.forEach(j => ss.add(j)));
+  focus(ss, ts);
+}
+function focusThread(k) { focus(T[k].saves, [k]); }
+function refocus() {
+  if (selected?.s !== undefined) focusSave(selected.s);
+  else if (selected?.t !== undefined) focusThread(selected.t);
+  else if (searchHits) focus(searchHits.saves, searchHits.threads);
+  else clearFocus();
+  if (selected) document.querySelector(selected.s !== undefined ? `.save[data-s="${selected.s}"]` : `.thread[data-t="${selected.t}"]`)?.classList.add("sel");
+}
+
+/* ---- tooltip ------------------------------------------------------------------------------------------------------ */
+const tip = $("tip");
+function showTip(html, e) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = document.querySelector("main").getBoundingClientRect();
+  let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+  if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 14;
+  if (y + tip.offsetHeight > r.height - 8) y = e.clientY - r.top - tip.offsetHeight - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+const saveTip = s => `<b>${esc(s.title)}</b><div class="where"><i class="dot" style="--c:${s.c}"></i>${where(s)}</div>${s.mine[0] ? `<p>“${esc(s.mine[0].text)}”</p>` : `<p>${esc(s.summary)}</p>`}`;
+svg.addEventListener("pointerover", e => {
+  if (drag?.moved) return;
+  const sv = e.target.closest(".save"), th = e.target.closest(".thread");
+  if (sv) { if (!selected && !searchHits) focusSave(+sv.dataset.s); showTip(saveTip(S[+sv.dataset.s]), e); }
+  else if (th) { const t = T[+th.dataset.t]; if (!selected && !searchHits) focusThread(t.k); showTip(`<b>${esc(t.name)}</b><p>In ${plural(t.saves.length, "save")}. Click to compare them.</p>`, e); }
+});
+svg.addEventListener("pointermove", e => { if (!tip.hidden && e.target.closest(".save,.thread")) showTip(tip.innerHTML, e); });
+svg.addEventListener("pointerout", e => {
+  if (e.relatedTarget?.closest?.(".save,.thread") === e.target.closest(".save,.thread")) return;
+  hideTip();
+  if (!selected && !searchHits) clearFocus();
+});
+
+/* ---- reading panel ---------------------------------------------------------------------------------------------- */
+const panel = $("panel");
+function swatchesHtml(colors) {
+  return `<div class="swatches">${colors.map(c => `<button class="swatch" style="--h:${c.hex}" data-hex="${c.hex}" aria-label="Copy ${c.hex}${c.name ? ` (${esc(c.name)})` : ""}" title="${c.hex}${c.name ? ` ${esc(c.name)}` : ""}"></button>`).join("")}</div>`;
+}
+function mediaHtml(s) {
+  if (s.video) return `<video src="${esc(s.video)}" ${s.cover ? `poster="${esc(s.cover)}"` : ""} controls preload="none" playsinline></video>`;
+  if (s.images.length) return s.images.slice(0, 6).map(src => `<img src="${esc(src)}" alt="">`).join("");
+  if (s.cover) return `<img src="${esc(s.cover)}" alt="">`;
+  return "";
+}
+function openSave(i) {
+  const s = S[i];
+  selected = { s: i };
+  const rel = related(i);
+  const media = mediaHtml(s);
+  const ideas = s.concepts.length ? s.concepts : [];
+  const shared = new Map(s.threads.map(k => [T[k].name.toLowerCase(), k]));
+  const sharedOnly = s.threads.filter(k => !ideas.some(c => c.toLowerCase() === T[k].name.toLowerCase()));
+  panel.innerHTML = `<button class="close" aria-label="Close">×</button>
+    ${media ? `<div class="media">${media}</div>` : ""}
+    <h2>${esc(s.title)}</h2>
+    <p class="where" style="--c:${s.c}"><i class="dot"></i>${where(s)}</p>
+    <p class="when">${esc(KIND[s.kind] || s.kind)}, saved ${day(s.saved)}${s.author ? `, by ${esc(s.author)}` : ""}</p>
+    <div class="actions"><a class="btn primary" href="${esc(s.open)}">Open in Obsidian</a>${s.url ? `<a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">Open original</a>` : ""}${s.pdf ? `<a class="btn" href="${esc(s.pdf)}" target="_blank">Open PDF</a>` : ""}</div>
+    ${s.mine.map(m => `<div class="mine"><b>You said${m.when ? `, ${esc(day(m.when))}` : ""}</b><p>${esc(m.text)}</p></div>`).join("")}
+    ${s.summary ? `<p class="gist">${esc(s.summary)}</p>` : ""}
+    ${s.colors.length ? `${swatchesHtml(s.colors)}<p class="cap">${s.picked ? "Colours picked from the video's frames." : "Colour codes from the note."} Click one to copy it.</p>` : ""}
+    ${s.points.length ? `<h3>Key points</h3><ul>${s.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+    ${s.details ? `<h3>${s.kind === "thought" ? "Thoughts" : "Notes"}</h3><div class="details">${esc(s.details)}</div>` : ""}
+    ${s.todo.length ? `<h3>To try</h3><ul class="todo">${s.todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    ${rel.length ? `<h3>Shares ideas with</h3><ul class="rel">${rel.slice(0, 8).map(([j, names]) => `<li><button data-save="${j}">${thumbHtml(S[j])}<span>${esc(S[j].title)}<small>${names.map(esc).join(", ")}</small></span></button></li>`).join("")}</ul>` : ""}
+    ${ideas.length || sharedOnly.length ? `<h3>Tools and ideas</h3><div class="chips">${ideas.map(c => {
+      const k = shared.get(c.toLowerCase());
+      return k !== undefined ? `<button class="chip" data-thread="${k}">${esc(c)} <span>${T[k].saves.length}</span></button>` : `<span class="chip plain">${esc(c)}</span>`;
+    }).join("")}${sharedOnly.map(k => `<button class="chip" data-thread="${k}">${esc(T[k].name)} <span>${T[k].saves.length}</span></button>`).join("")}</div>` : ""}`;
+  showPanel();
+  if (onMap()) { refocus(); keepInView(s.node); }
+}
+function openThread(k) {
+  const t = T[k];
+  selected = { t: k };
+  const areas = new Map();
+  t.saves.forEach(i => areas.set(S[i].area, (areas.get(S[i].area) || 0) + 1));
+  panel.innerHTML = `<button class="close" aria-label="Close">×</button>
+    <h2>${t.hex ? `<i class="swatch-dot" style="--h:${t.hex};display:inline-block;width:14px;height:14px;margin-right:8px"></i>` : ""}${esc(t.name)}</h2>
+    <p class="when">In ${plural(t.saves.length, "save")}: ${[...areas].map(([a, n]) => `${esc(a)} ${n}`).join(", ")}</p>
+    <h3>What each save says about it</h3>
+    <ul class="cmp">${t.saves.map((i, m) => { const s = S[i]; return `<li><button class="who" data-save="${i}">${thumbHtml(s)}<span><b>${esc(s.title)}</b><small>${where(s)}, ${day(s.saved)}</small></span></button><p>${esc(t.says[m] || s.summary)}</p></li>`; }).join("")}</ul>`;
+  showPanel();
+  if (onMap()) { refocus(); showNodes([t.node, ...t.saves.map(i => S[i].node)], 1.2); }
+}
+function showPanel() {
+  panel.hidden = false;
+  panel.scrollTop = 0;
+  hideTip();
+}
+function closePanel() {
+  if (panel.hidden) return;
+  panel.querySelectorAll("video").forEach(v => v.pause());
+  panel.hidden = true; panel.innerHTML = "";
+  selected = null;
+  refocus();
+}
+panel.addEventListener("click", e => {
+  if (e.target.closest(".close")) return closePanel();
+  const sv = e.target.closest("[data-save]"), th = e.target.closest("[data-thread]");
+  if (sv) openSave(+sv.dataset.save);
+  else if (th) openThread(+th.dataset.thread);
+});
+
+/* ---- copy a colour ------------------------------------------------------------------------------------------------ */
+document.addEventListener("click", e => {
+  const sw = e.target.closest(".swatch");
+  if (!sw) return;
+  const hex = sw.dataset.hex;
+  (navigator.clipboard?.writeText(hex) || Promise.reject()).then(() => toast(`Copied ${hex}`), () => toast(hex));
+});
+let toastTimer = 0;
+function toast(msg) {
+  document.querySelector(".toast")?.remove();
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg; el.setAttribute("role", "status");
+  document.body.append(el);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 1600);
+}
+
+/* ---- areas bar → map ------------------------------------------------------------------------------------------- */
+$("areas").addEventListener("click", e => {
+  const b = e.target.closest("[data-area]");
+  if (!b) return;
+  showView("map");
+  closePanel();
+  const area = b.dataset.area, sub = b.dataset.sub;
+  const hits = S.filter(s => s.area === area && (sub === undefined || subName(s) === sub));
+  document.querySelectorAll(".seg.on").forEach(x => x.classList.remove("on"));
+  if (sub !== undefined) b.classList.add("on");
+  focus(hits.map(s => s.i), []);
+  showNodes(hits.map(s => s.node), 1.3);
+});
+$("areas").addEventListener("pointerover", e => {
+  const b = e.target.closest(".seg");
+  if (b) showTip(`<b>${esc(b.dataset.area)} › ${esc(b.dataset.sub)}</b><p>${b.getAttribute("aria-label").split(": ")[1]}</p>`, e);
+});
+$("areas").addEventListener("pointerout", hideTip);
+
+/* ---- search ------------------------------------------------------------------------------------------------------ */
+let searchHits = null, searchZoom = 0;
+const hay = S.map(s => [s.title, s.area, s.sub, s.summary, s.author, ...s.mine.map(m => m.text), ...s.points, ...s.concepts, ...s.todo, s.details].join(" ").toLowerCase());
+$("q").addEventListener("input", () => {
+  const q = $("q").value.trim().toLowerCase();
+  if (!q) { searchHits = null; $("hits").textContent = ""; refocus(); return; }
+  showView("map");
+  const words = q.split(/\s+/);
+  const saves = S.filter((s, i) => words.every(w => hay[i].includes(w))).map(s => s.i);
+  const threads = T.filter(t => words.every(w => t.name.toLowerCase().includes(w))).map(t => t.k);
+  threads.forEach(k => T[k].saves.forEach(i => saves.includes(i) || saves.push(i)));
+  searchHits = { saves, threads };
+  $("hits").textContent = saves.length ? plural(saves.length, "match").replace("matchs", "matches") : "nothing";
+  selected = null; panel.hidden = true;
+  refocus();
+  clearTimeout(searchZoom);   // once you stop typing, bring the matches into view
+  searchZoom = setTimeout(() => saves.length && showNodes(saves.map(i => S[i].node), 1.3), 450);
+});
+$("q").addEventListener("keydown", e => {
+  if (e.key === "Enter" && searchHits?.saves.length) {
+    showNodes(searchHits.saves.map(i => S[i].node), 1.3);
+    if (searchHits.saves.length === 1) openSave(searchHits.saves[0]);
+  }
+  if (e.key === "Escape") { $("q").value = ""; $("q").dispatchEvent(new Event("input")); }
+});
+
+/* ---- views ------------------------------------------------------------------------------------------------------- */
+const onMap = () => !$("map").hidden;
+function showView(name) {
+  for (const v of ["map", "spark"]) {
+    $(v).hidden = v !== name;
+    $("tab-" + v).setAttribute("aria-selected", String(v === name));
+  }
+  hideTip();
+  try { localStorage.setItem("omnaton-view", name); } catch {}
+  if (name === "map" && selected) refocus();
+}
+$("tab-map").onclick = () => showView("map");
+$("tab-spark").onclick = () => showView("spark");
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.target.closest("input")) closePanel();
+  if (e.key === " " && !onMap() && !e.target.closest("input,button,a,video")) { e.preventDefault(); shuffle(); }
+});
+
+/* ---- brainstorm -------------------------------------------------------------------------------------------------- */
+const pair = { a: null, b: null, keepA: false, keepB: false };
+const pick = (pool) => pool[Math.floor(Math.random() * pool.length)];
+function shuffle() {
+  if (S.length < 2) return;
+  if (!pair.keepA || pair.a === null) pair.a = pick(S.filter(s => s.i !== pair.a && s.i !== pair.b)).i;
+  if (!pair.keepB || pair.b === null) {
+    const a = S[pair.a];
+    const far = S.filter(s => s.i !== pair.a && s.i !== pair.b && s.area !== a.area);
+    const other = S.filter(s => s.i !== pair.a && s.i !== pair.b);
+    pair.b = pick(far.length && Math.random() < .8 ? far : other.length ? other : S.filter(s => s.i !== pair.a)).i;
+  }
+  drawPair();
+}
+function cardHtml(s, side, kept) {
+  const m = s.mine[0];
+  return `<button class="pic" style="--c:${s.c}" data-save="${s.i}" aria-label="Read ${esc(s.title)}">${s.cover ? `<img src="${esc(s.cover)}" alt="">` : `<span>${esc(s.area)}</span>`}</button>
+    <div><p class="where" style="--c:${s.c}"><i class="dot"></i>${where(s)}</p>
+    <h3><button data-save="${s.i}">${esc(s.title)}</button></h3>
+    ${m ? `<div class="mine"><p>“${esc(m.text)}”</p></div>` : ""}
+    <p>${esc(s.summary)}</p>
+    <div class="row"><button class="btn" data-keep="${side}" aria-pressed="${kept}">${kept ? "Kept" : "Keep"}</button></div></div>`;
+}
+function drawPair() {
+  const a = S[pair.a], b = S[pair.b];
+  $("cardA").innerHTML = cardHtml(a, "a", pair.keepA);
+  $("cardB").innerHTML = cardHtml(b, "b", pair.keepB);
+  const both = a.threads.filter(k => b.threads.includes(k));
+  $("shared").innerHTML = both.length
+    ? `Both are about ${both.map(k => `<button class="chip" data-thread="${k}">${esc(T[k].name)}</button>`).join(" ")}`
+    : "Nothing in common yet. That's where the unusual ideas are.";
+}
+$("spark").addEventListener("click", e => {
+  const keep = e.target.closest("[data-keep]");
+  if (keep) { const k = "keep" + keep.dataset.keep.toUpperCase(); pair[k] = !pair[k]; return drawPair(); }
+  if (e.target.closest("#shuffle")) return shuffle();
+  const sv = e.target.closest("[data-save]"), th = e.target.closest("[data-thread]");
+  if (sv) openSave(+sv.dataset.save);
+  else if (th) openThread(+th.dataset.thread);
+});
+
+function drawThemes() {
+  const top = T.slice(0, 14);
+  if (!top.length) { $("themes").innerHTML = `<p class="empty">Nothing shows up twice yet. Save a few more things and patterns appear here.</p>`; return; }
+  const max = Math.max(...top.map(t => t.saves.length));
+  $("themes").innerHTML = top.map(t => {
+    const by = new Map();
+    t.saves.forEach(i => by.set(S[i].area, (by.get(S[i].area) || 0) + 1));
+    const segs = AREAS.filter(a => by.has(a.name)).map(a => `<i style="--c:${a.color};flex:${by.get(a.name)} 1 0" data-tip="${esc(a.name)}: ${by.get(a.name)}"></i>`).join("");
+    return `<div class="theme"><button data-thread="${t.k}" title="${esc(t.name)}">${t.hex ? `<i class="swatch-dot" style="--h:${t.hex}"></i>` : ""}${esc(t.name)}</button>
+      <div class="bar" style="width:${(t.saves.length / max * 100).toFixed(1)}%">${segs}</div><output>${t.saves.length}</output></div>`;
+  }).join("");
+}
+$("themes").addEventListener("pointerover", e => { const i = e.target.closest("[data-tip]"); if (i) showTip(`<b>${esc(i.dataset.tip)}</b>`, e); });
+$("themes").addEventListener("pointerout", hideTip);
+
+function drawColours() {
+  const with_ = S.filter(s => s.colors.length);
+  $("colours").innerHTML = with_.length ? with_.map(s => `<div class="pal">${thumbHtml(s)}<div>
+      <button class="who" data-save="${s.i}">${esc(s.title)}<small>${s.picked ? "picked from the video" : "from the note"}</small></button>
+      ${swatchesHtml(s.colors)}</div></div>`).join("")
+    : `<p class="empty">No colours yet. Save a palette and its colours show up here.</p>`;
+}
+function drawTodos() {
+  const items = S.flatMap(s => s.todo.map(t => [s, t]));
+  $("todos").innerHTML = items.length ? items.map(([s, t]) => `<li><div>${esc(t)}<button data-save="${s.i}">${esc(s.title)}</button></div></li>`).join("")
+    : `<li class="empty">Nothing to do. When a save has something to try, it shows up here.</li>`;
+}
+function drawWords() {
+  const items = S.flatMap(s => s.mine.map(m => [s, m]));
+  $("words").innerHTML = items.length ? items.map(([s, m]) => `<blockquote style="--c:${s.c}"><p>${esc(m.text)}</p><button data-save="${s.i}">${esc(s.title)}${m.when ? `, ${esc(day(m.when))}` : ""}</button></blockquote>`).join("")
+    : `<p class="empty">Nothing yet. Type or say what you think when you send something to the bot, and it shows up here.</p>`;
+}
+
+/* ---- start --------------------------------------------------------------------------------------------------------- */
+function start() {
+  if (!S.length) {
+    $("map").innerHTML = `<p class="empty" style="padding:40px 20px">Nothing saved yet. Send something to your Omnaton bot and it shows up here.</p>`;
+    $("spark").innerHTML = "";
+    return;
+  }
+  layout(); draw(); apply();
+  fitAll();
+  shuffle(); drawThemes(); drawColours(); drawTodos(); drawWords();
+  let last = "map";
+  try { last = localStorage.getItem("omnaton-view") || "map"; } catch {}
+  showView(last === "spark" ? "spark" : "map");
+}
+// lay out once the font is in (its widths size the pills); offline, the fallback font is used right away
+Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(start);
+})();
+</script>
+</body>
+</html>

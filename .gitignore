@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+
+# secrets: never commit (only the empty template .env.example is tracked)
+.env*
+!.env.example
+cookies*.txt
+*.pem
+*.key
+
+# your data: the vault and logs stay on your PC
+vault*/
+.obsidian/
+.omnaton/
+logs/
+*.log

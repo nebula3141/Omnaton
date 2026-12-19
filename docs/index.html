@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omnaton: send it anything, get one linked note</title>
+<meta name="description" content="A Telegram bot you run yourself. Send it a reel, a video, a web page, a PDF, a photo or a voice note, say what you think, and it becomes one linked note in your Obsidian vault.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 9h9l3 3h14v15H3z' fill='%23E7CF8A' stroke='%2318233A' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --card: #EEF1F5;
+  --paper: #F8FAFC;
+  --ink: #18233A;
+  --ink-soft: #4A5670;
+  --manila: #E7CF8A;
+  --manila-deep: #C9A94E;
+  --teal: #1F7A72;
+  --rule: #C9D3E0;
+  --grot: "Familjen Grotesk", system-ui, sans-serif;
+  --serif: "Literata", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--card);
+  color: var(--ink);
+  font: 400 1.0625rem/1.65 var(--serif);
+}
+a { color: var(--teal); text-underline-offset: 3px; }
+a:focus-visible, .button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+/* top bar */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font: 700 1.25rem/1 var(--grot); color: var(--ink); text-decoration: none; }
+.brand svg { width: 28px; height: 28px; }
+.top nav { display: flex; gap: 22px; font: 500 .95rem/1 var(--grot); }
+.top nav a { color: var(--ink); text-decoration: none; }
+.top nav a:hover { color: var(--teal); }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 1fr 1.08fr; gap: 56px; align-items: center; padding: 48px 0 88px; }
+h1 {
+  font: 700 clamp(2.6rem, 5.4vw, 4.4rem)/1.02 var(--grot);
+  letter-spacing: -0.025em;
+  margin: 0 0 22px;
+}
+.lede { font-size: 1.2rem; line-height: 1.6; color: var(--ink-soft); max-width: 34em; margin: 0 0 30px; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.button {
+  display: inline-block; padding: 13px 22px; border-radius: 6px;
+  font: 600 1rem/1 var(--grot); text-decoration: none;
+  background: var(--ink); color: var(--paper);
+}
+.button:hover { background: #24345A; }
+.button.quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.button.quiet:hover { background: var(--paper); }
+
+/* the transformation */
+.demo { position: relative; min-height: 520px; }
+.chat {
+  position: absolute; left: 0; top: 0; width: 62%;
+  background: #DCE4EE; border-radius: 14px; padding: 16px 16px 14px;
+  font: 400 .93rem/1.45 var(--grot);
+}
+.chat .who { font-weight: 600; font-size: .8rem; color: var(--ink-soft); margin-bottom: 8px; }
+.bubble { background: var(--paper); border-radius: 12px 12px 12px 4px; padding: 10px 12px; margin-bottom: 8px; max-width: 92%; }
+.bubble.link { color: var(--teal); word-break: break-all; }
+.bubble.voice { display: flex; align-items: center; gap: 10px; }
+.bubble.voice svg { flex: none; }
+.bubble .said { color: var(--ink); }
+.folder { position: absolute; right: 0; top: 172px; width: 78%; }
+.tab {
+  display: inline-block; background: var(--manila); border-radius: 8px 8px 0 0;
+  padding: 7px 16px 6px; font: 600 .85rem/1.2 var(--grot); color: var(--ink);
+}
+.note {
+  background: var(--paper); border-top: 6px solid var(--manila); border-radius: 0 10px 10px 10px;
+  box-shadow: 0 1px 0 var(--rule), 0 18px 40px -22px rgba(24,35,58,.45);
+  padding: 18px 20px 20px; font: 400 .82rem/1.62 var(--mono); color: var(--ink);
+}
+.note .fm { color: var(--ink-soft); }
+.note .k { color: var(--teal); }
+.note .h { font-weight: 500; font-size: .95rem; }
+.note .wl { color: #5B4BB5; }
+.note .q { border-left: 3px solid var(--manila); padding-left: 10px; color: var(--ink-soft); display: block; margin: 6px 0; }
+.note p { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat { animation: arrive .55s ease-out both; }
+  .folder { animation: file .7s cubic-bezier(.2,.8,.2,1) .55s both; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes file { from { opacity: 0; transform: translate(-36px, 24px) rotate(-1.5deg); } }
+}
+
+/* sections */
+section { padding: 72px 0; border-top: 1px solid var(--rule); }
+h2 { font: 700 clamp(1.7rem, 3vw, 2.3rem)/1.15 var(--grot); letter-spacing: -0.015em; margin: 0 0 14px; max-width: 22em; }
+.intro { color: var(--ink-soft); max-width: 38em; margin: 0 0 40px; }
+h3 { font: 600 1.15rem/1.3 var(--grot); margin: 0 0 6px; }
+
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; counter-reset: s; }
+.steps li { counter-increment: s; }
+.steps li::before {
+  content: counter(s); display: block; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--ink); color: var(--paper); font: 700 1rem/34px var(--grot); text-align: center; margin-bottom: 14px;
+}
+.steps p { margin: 0; color: var(--ink-soft); }
+
+.reads { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.reads th, .reads td { text-align: left; vertical-align: top; padding: 14px 18px 14px 0; border-bottom: 1px solid var(--rule); }
+.reads th { font: 600 1rem/1.4 var(--grot); width: 34%; }
+.reads td { color: var(--ink-soft); }
+.reads tr:last-child th, .reads tr:last-child td { border-bottom: 0; }
+
+.views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+.views svg { width: 100%; height: auto; display: block; margin-bottom: 14px; background: var(--paper); border-radius: 8px; }
+.views p { margin: 0; color: var(--ink-soft); font-size: .98rem; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+pre {
+  margin: 0; background: var(--ink); color: #DCE4EE; border-radius: 10px; padding: 20px 22px;
+  font: 400 .85rem/1.7 var(--mono); overflow-x: auto;
+}
+pre .c { color: #8C9AB5; }
+pre .v { color: var(--manila); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.chips li { font: 500 .88rem/1 var(--grot); padding: 8px 11px; border-radius: 5px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
+.chips li.local { box-shadow: inset 0 0 0 1.5px var(--teal); color: var(--teal); }
+.legend { font: 500 .88rem/1.4 var(--grot); color: var(--ink-soft); margin-top: 12px; }
+.legend span { color: var(--teal); }
+
+.private { list-style: none; padding: 0; margin: 0; }
+.private li { padding: 0 0 18px 30px; position: relative; max-width: 36em; }
+.private li::before {
+  content: ""; position: absolute; left: 0; top: .45em; width: 14px; height: 14px;
+  border-radius: 3px; background: var(--manila); box-shadow: inset 0 0 0 1.5px var(--manila-deep);
+}
+
+.setup { padding-left: 1.4em; margin: 0; max-width: 40em; }
+.setup li { padding-left: .4em; margin-bottom: 12px; }
+.setup li::marker { font: 700 1rem var(--grot); }
+code { white-space: nowrap; font: 400 .88em var(--mono); background: var(--paper); padding: 2px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--rule); }
+
+footer { border-top: 1px solid var(--rule); padding: 36px 0 56px; color: var(--ink-soft); font: 400 .95rem/1.5 var(--grot); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 920px) {
+  .hero, .split { grid-template-columns: 1fr; gap: 40px; }
+  .views { grid-template-columns: repeat(2, 1fr); }
+  .steps { grid-template-columns: 1fr; gap: 26px; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 18px; }
+  .top nav a:not(:last-child) { display: none; }
+  .demo { min-height: 0; }
+  .chat, .folder { position: static; width: 100%; }
+  .folder { margin-top: 18px; }
+  .views { grid-template-columns: 1fr; }
+  code { white-space: normal; overflow-wrap: anywhere; }
+  .reads th, .reads td { display: block; width: auto; padding-right: 0; }
+  .reads th { border-bottom: 0; padding-bottom: 2px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h9l3 3h14v15H3z" fill="#E7CF8A" stroke="#18233A" stroke-width="2" stroke-linejoin="round"/><path d="M8 17h16M8 21h11" stroke="#18233A" stroke-width="2" stroke-linecap="round"/></svg>
+      Omnaton
+    </a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#models">Models</a>
+      <a href="#setup">Set up</a>
+      <a href="https://github.com/nebula3141/Omnaton">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Send it anything. Get one linked note.</h1>
+        <p class="lede">Omnaton is a Telegram bot you run on your own PC. Share a reel, a video, a web page, a PDF or a photo, say what you think about it, and it becomes one note in your Obsidian vault: summarized, filed in your categories and linked to your projects.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/nebula3141/Omnaton">Get the code</a>
+          <a class="button quiet" href="#setup">Set it up</a>
+        </div>
+      </div>
+
+      <div class="demo" aria-label="Example: a chat message on Telegram becomes a filed note">
+        <div class="chat">
+          <div class="who">You, in Telegram</div>
+          <div class="bubble link">instagram.com/reel/C9x…</div>
+          <div class="bubble voice">
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#1F7A72"/><path d="M8.5 6.5v9l7-4.5z" fill="#F8FAFC"/></svg>
+            <span class="said">“these colours for the Corner Cafe menu, the yellow one especially”</span>
+          </div>
+        </div>
+        <div class="folder">
+          <span class="tab">Design › Colour › Palettes</span>
+          <div class="note">
+            <p class="fm">---<br><span class="k">category:</span> Design/Colour/Palettes<br><span class="k">also_in:</span> Life/Food<br><span class="k">projects:</span> [<span class="wl">[[Corner Cafe]]</span>]<br>---</p>
+            <p class="h"># Warm Lemon Palette for a Cafe Menu</p>
+            <span class="q">these colours for the Corner Cafe menu, the yellow one especially</span>
+            <p>Five-colour palette built around lemon yellow <span class="k">#F2D14B</span>, with a deep olive for text and cream for paper.</p>
+            <p>Concepts: <span class="wl">[[Color Palette]]</span> <span class="wl">[[Menu Design]]</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="how">
+      <h2>How a save becomes a note</h2>
+      <p class="intro">Everything you send within 30 seconds counts as one save, so the link and your thoughts about it stay together.</p>
+      <ol class="steps">
+        <li>
+          <h3>Send it, then say why</h3>
+          <p>Share from any app to your bot. Type your thoughts, record a voice note, or put them in the caption. Add <code>#colour</code> to pick the category yourself.</p>
+        </li>
+        <li>
+          <h3>It reads the content</h3>
+          <p>It downloads the video and transcribes it, reads on-screen text from keyframes, opens web pages in a headless browser, and pulls the text out of documents.</p>
+        </li>
+        <li>
+          <h3>It files and links</h3>
+          <p>Your words shape the title and summary. The note lands in your category tree, links to the project you named, and joins every other note about the same tools and ideas.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>What it can read</h2>
+      <p class="intro">If you can share it to Telegram, Omnaton can usually make a note of it.</p>
+      <table class="reads">
+        <tr><th scope="row">Reels, Shorts, TikToks</th><td>Downloads the video, transcribes the speech and reads the text on screen.</td></tr>
+        <tr><th scope="row">Longer YouTube videos</th><td>Takes the audio only, and uses the uploader’s subtitles when there are any.</td></tr>
+        <tr><th scope="row">Web pages and web apps</th><td>Opens them in a headless browser, so pages that need JavaScript work. Keeps the text and a full-page screenshot.</td></tr>
+        <tr><th scope="row">PDFs, Word, PowerPoint, Excel, code</th><td>Extracts the text. Scanned PDFs are read page by page.</td></tr>
+        <tr><th scope="row">Photos and albums</th><td>Reads every bit of text in the image and describes it. An album becomes one note.</td></tr>
+        <tr><th scope="row">Your voice notes and plain text</th><td>Become a note of your own thoughts: cleaned up, to-dos as a checklist, your exact words kept at the bottom.</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>See everything you’ve saved</h2>
+      <p class="intro">Four ways to look across your vault. They rebuild after every save.</p>
+      <div class="views">
+        <div>
+          <svg viewBox="0 0 200 130" aria-hidden="true"><g fill="none" stroke="#C9D3E0" stroke-width="1.5"><path d="M48 40 98 66 150 34M98 66l-6 42M150 34l14 58"/></g><g fill="#1F7A72"><circle cx="48" cy="40" r="9"/><circle cx="98" cy="66" r="12"/><circle cx="150" cy="34" r="8"/><circle cx="92" cy="108" r="7"/><circle cx="164" cy="92" r="9"/></g><rect x="20" y="20" width="60" height="44" rx="6" fill="none" stroke="#E7CF8A" stroke-width="2"/></svg>
+          <h3>Map</h3>
+          <p>Every save inside its area, joined to the tools and ideas it shares with others.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 200 130" aria-hidden="true"><g fill="#DCE4EE"><rect x="16" y="16" width="52" height="40" rx="4"/><rect x="74" y="16" width="52" height="62" rx="4"/><rect x="132" y="16" width="52" height="34" rx="4"/><rect x="16" y="62" width="52" height="52" rx="4"/><rect x="74" y="84" width="52" height="30" rx="4"/><rect x="132" y="56" width="52" height="58" rx="4"/></g><g><rect x="132" y="56" width="17" height="58" fill="#F2D14B"/><rect x="149" y="56" width="18" height="58" fill="#6B7A3A"/><rect x="167" y="56" width="17" height="58" fill="#E7CF8A"/></g></svg>
+          <h3>Picture wall</h3>
+          <p>Every save as a picture. Palettes show as swatches. Compare up to four side by side.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 200 130" aria-hidden="true"><rect x="16" y="24" width="76" height="86" rx="6" fill="#DCE4EE"/><rect x="108" y="24" width="76" height="86" rx="6" fill="#DCE4EE"/><circle cx="100" cy="67" r="13" fill="#E7CF8A"/><path d="M95 67h10M100 62v10" stroke="#18233A" stroke-width="2" stroke-linecap="round"/></svg>
+          <h3>Brainstorm</h3>
+          <p>Two saves from different areas side by side, to spark ideas. Plus every colour and open to-do you’ve saved.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 200 130" aria-hidden="true"><rect x="14" y="16" width="172" height="98" rx="6" fill="none" stroke="#C9D3E0" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="30" y="32" width="44" height="30" rx="3" fill="#DCE4EE"/><rect x="92" y="46" width="44" height="30" rx="3" fill="#DCE4EE"/><rect x="40" y="76" width="44" height="26" rx="3" fill="#E7CF8A"/><path d="M74 47c10 0 10 14 18 14" fill="none" stroke="#1F7A72" stroke-width="2"/></svg>
+          <h3>Obsidian boards</h3>
+          <p>A canvas per area. Arrange cards, draw arrows, add sticky notes. New saves join their box; yours stay put.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="models">
+      <div class="split">
+        <div>
+          <h2>Your models, your choice</h2>
+          <p class="intro">Use local models, online APIs, or both. List them in order; if one is offline or rate-limited, the next one takes over.</p>
+          <ul class="chips" aria-label="Providers that run on your PC or network">
+            <li class="local">Ollama</li><li class="local">LM Studio</li><li class="local">llama.cpp</li><li class="local">vLLM</li><li class="local">Jan</li><li class="local">LocalAI</li>
+          </ul>
+          <ul class="chips" aria-label="Online providers">
+            <li>Claude</li><li>OpenAI</li><li>Gemini</li><li>Groq</li><li>OpenRouter</li><li>Mistral</li><li>DeepSeek</li><li>Together</li><li>xAI</li><li>Fireworks</li><li>Cerebras</li>
+          </ul>
+          <p class="legend"><span>Outlined in teal:</span> runs on your own machine or network. Any other OpenAI-compatible server works too.</p>
+        </div>
+        <pre><span class="c"># .env</span>
+<span class="c"># provider:model, tried in order</span>
+<span class="c"># public links: online first, local if it fails</span>
+PUBLIC_MODELS=<span class="v">gemini, ollama:gemma4</span>
+
+<span class="c"># your own files, photos and thoughts</span>
+PRIVATE_MODELS=<span class="v">ollama:gemma4</span>
+
+<span class="c"># check that every model answers</span>
+<span class="c"># uv run omnaton models</span></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>Private by default</h2>
+      <p class="intro">Your vault is a folder of plain Markdown files on your PC. Nothing is uploaded unless you set it up that way.</p>
+      <ul class="private">
+        <li>Out of the box, speech-to-text (Whisper) and the note-writing model (Ollama) both run on your PC.</li>
+        <li>Your own files, photos, voice notes and thoughts go to your private model list, which is local unless you choose otherwise. Public links can use an online model if you want better notes.</li>
+        <li>Passwords, API keys, tokens and card details are removed from your messages and recordings before anything is saved.</li>
+        <li>Only the Telegram accounts you allow can use your bot.</li>
+      </ul>
+    </section>
+
+    <section id="setup">
+      <h2>Set it up</h2>
+      <p class="intro">About ten minutes on Windows. You need <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ollama.com">Ollama</a> and a Telegram account.</p>
+      <ol class="setup">
+        <li>Clone the repo, then run <code>uv sync</code> and <code>uv run playwright install chromium --only-shell</code>.</li>
+        <li>Pull a local model: <code>ollama pull gemma4</code></li>
+        <li>Create a bot with <strong>@BotFather</strong> in Telegram and copy its token.</li>
+        <li>Copy <code>.env.example</code> to <code>.env</code> and paste the token into <code>TELEGRAM_BOT_TOKEN</code>.</li>
+        <li>Run <code>run_bot.bat</code>, send <code>/start</code> to your bot, and put the id it replies with into <code>ALLOWED_USER_IDS</code>.</li>
+        <li>Open the <code>vault</code> folder in <a href="https://obsidian.md">Obsidian</a>, then send your bot something.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <span>Omnaton: your second brain’s inbox.</span>
+    <a href="https://github.com/nebula3141/Omnaton">Code and full docs on GitHub</a>
+  </footer>
+</div>
+</body>
+</html>
